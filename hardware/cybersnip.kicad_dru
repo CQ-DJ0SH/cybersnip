@@ -1,0 +1,8 @@
+(version 1)
+(rule "Ethernet zu Masseflaeche (Aussenlagen)"
+  (layer outer)
+  (condition "A.NetClass == 'ETH' && B.Type == 'Zone'")
+  (constraint clearance (min 0.5mm)))
+(rule "Ethernet zu anderen Netzen"
+  (condition "A.NetClass == 'ETH' && B.NetClass != 'ETH' && B.Type != 'Zone' && A.Type != 'Pad' && B.Type != 'Pad'")
+  (constraint clearance (min 0.3mm)))

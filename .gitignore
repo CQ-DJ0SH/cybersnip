@@ -1,0 +1,26 @@
+.DS_Store
+__pycache__/
+
+# Geraeteschluessel
+secrets.h
+
+# PlatformIO
+.pio/
+
+# KiCad: persoenliche Einstellungen, Sicherungen, Zwischenstaende
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.net
+/hardware/fertigung/
+/hardware/svg/
+/Aisler-fertigung.zip
+
+# Logo-Quellen enthalten eine fremde Schriftdatei
+/logo/cybersnip_Logo-project/
+/logo/src/
+
+# Homepage und ihre Werkzeuge
+/site/
+/tools/
+/logo/export/*-grau.png
