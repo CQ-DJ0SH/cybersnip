@@ -56,12 +56,13 @@ ol.steps > li::before { content: counter(step); position: absolute; left: 0; top
   display: flex; align-items: center; justify-content: center; }
 
 /* boxes */
-.note, .warn { border-radius: 2mm; padding: 3.2mm 4mm 3.2mm 5mm; margin: 4mm 0; page-break-inside: avoid;
-               background: var(--paper); border-left: 1.2mm solid var(--live-bright); }
-.warn { background: #fdf1ef; border-left-color: var(--cut); }
-.note b:first-child, .warn b:first-child { display: block; font-size: 8pt; letter-spacing: .12em; text-transform: uppercase;
-               color: var(--live); margin-bottom: .8mm; }
-.warn b:first-child { color: var(--cut); }
+/* boxes: a plain frame in the line colour, the heading as a small dark label; the warning has an ink frame */
+.note, .warn { border: .25mm solid var(--line); border-radius: 1mm; padding: 3.4mm 4.5mm; margin: 4mm 0;
+               page-break-inside: avoid; background: #fff; }
+.warn { border: .4mm solid var(--ink); }
+.note b:first-child, .warn b:first-child { display: table; font-size: 7.2pt; letter-spacing: .12em; text-transform: uppercase;
+               color: var(--mute); margin-bottom: 1.4mm; }
+.warn b:first-child { background: var(--ink); color: #fff; padding: .7mm 2mm .6mm; border-radius: .6mm; margin-bottom: 2mm; }
 .note p:last-child, .warn p:last-child { margin-bottom: 0; }
 
 /* code */
