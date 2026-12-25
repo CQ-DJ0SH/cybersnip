@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "cybersnip")(type "KiCad")(uri "${KIPRJMOD}/cybersnip.kicad_sym")(options "")(descr "cybersnip project symbols"))
+)

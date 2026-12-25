@@ -1,0 +1,7 @@
+# Python packages of the cybersnip service; install.sh installs them into /opt/cybersnip/venv
+fastapi>=0.110
+pydantic>=2
+uvicorn[standard]>=0.29
+chirpstack-api>=4.9,<5
+grpcio>=1.60
+paho-mqtt>=2

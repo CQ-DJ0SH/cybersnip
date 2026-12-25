@@ -1,0 +1,43 @@
+.DS_Store
+__pycache__/
+
+# Device keys
+secrets.h
+
+# PlatformIO
+.pio/
+
+# KiCad: personal settings, backups, intermediate files
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.net
+/hardware/production/
+/hardware/svg/
+/Aisler-fertigung.zip
+
+# Logo sources contain a third-party font file
+/logo/cybersnip_Logo-project/
+/logo/src/
+
+# Homepage and its tools
+/site/
+/tools/
+/logo/export/*-grau.png
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Signed app packages
+/app/dist/
+
+# Signing settings of the own Apple team
+/app/ExportOptions-*.plist
+
+# Third-party font of the wordmark; not part of the repository
+neuropol.otf
+
+# Local tool settings
+/.claude/

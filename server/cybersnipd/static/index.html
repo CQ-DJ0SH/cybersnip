@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>cybersnip dashboard</title>
+<link rel="icon" href="/static/symbol.svg">
+<style>
+:root {
+  --ink: #0B1220; --deck: #101A2C; --rule: #24324A; --cable: #5B6B82; --text: #E6EDF7; --mute: #A9B6C8;
+  --live: #2BE38F; --cut: #FF5A4E; --plate: #404A5C; --stripe: rgba(173, 150, 61, .32);
+  --guard: rgba(36, 133, 92, .22); --guard-edge: #2B996B;
+  /* the switches are objects of their own and keep their colours in both themes */
+  --sw-live: #2BE38F; --sw-cut: #FF5A4E; --sw-text: #E6EDF7; --sw-edge: #5B6B82;
+  --sw-live-label: #2BE38F; --sw-cut-label: #FF5A4E; --sw-sign: #080808; --sw-open: rgba(13, 54, 38, .6);
+  --sw-shadow: rgba(0, 0, 0, .5);
+  --tile: rgba(11, 18, 32, .55); --backdrop: rgba(4, 8, 16, .7); --pending: #E3C04A;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --ink: #F3F5F9; --deck: #FFFFFF; --rule: #D3DAE6; --cable: #77859A; --text: #0B1220; --mute: #4A586C;
+  --live: #0E9F61; --cut: #D93A2E; --tile: #F7F9FC; --backdrop: rgba(11, 18, 32, .35); --pending: #9A7400;
+  /* lighter switches: pale plate, softer stripes, a clearer cover */
+  --plate: #C3CAD6; --stripe: rgba(214, 178, 52, .42); --sw-edge: #8E9AAC; --sw-text: #1B2536;
+  --sw-live-label: #0B8A52; --sw-cut-label: #C8301F; --sw-sign: #1D232D; --sw-open: rgba(120, 190, 160, .55);
+  --guard: rgba(120, 205, 165, .2); --sw-shadow: rgba(40, 55, 80, .3);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; padding: 0 20px 48px; }
+button, input, select { font: inherit; color: inherit; }
+/* the title bar stays at the top while the columns scroll below it */
+header { display: flex; align-items: center; gap: 14px; padding: 16px 20px; margin: 0 -20px; border-bottom: 1px solid var(--rule);
+         position: sticky; top: 0; z-index: 20; background: var(--ink); }
+header img.symbol { height: 44px; }
+header img.wordmark { height: 22px; }
+header #logBtn { margin-left: auto; }
+.btn.icon { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--mute); }
+.btn.icon:hover { color: var(--text); }
+.btn.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* the icon shows the theme the button switches to */
+:root[data-theme="light"] #themeBtn .sun, :root:not([data-theme="light"]) #themeBtn .moon { display: none; }
+header .who { text-align: right; color: var(--mute); font-size: 13px; }
+header .who b { color: var(--text); font-weight: 600; }
+
+.master { text-align: center; padding: 18px 0 16px; }
+.master h1 { margin: 0 0 4px; font-size: 13px; letter-spacing: .22em; font-weight: 600; text-transform: uppercase; }
+.master p { margin: 0; color: var(--mute); }
+.master .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--live); margin-right: 7px; }
+.master .dot.cut { background: var(--cut); }
+.hint { color: var(--cable); font-size: 13px; margin-top: 8px !important; }
+
+.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .columns { grid-template-columns: 1fr; } }
+.column { background: var(--deck); border: 1px solid var(--rule); border-radius: 12px; padding: 14px; }
+.column > .head { display: flex; align-items: center; gap: 8px; }
+.column .title { min-width: 0; flex: 1; }
+.column h2 { margin: 0; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.column .count { white-space: nowrap; }
+.column .count { color: var(--mute); font-size: 13px; }
+.column .head .spacer { flex: 1; }
+.link { background: none; border: 0; padding: 0; color: var(--cable); cursor: pointer; }
+.link:hover { color: var(--text); }
+.btn { background: transparent; border: 1px solid var(--rule); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+.btn:hover { border-color: var(--cable); }
+.btn.primary { border-color: var(--live); color: var(--live); }
+.btn.cut { border-color: var(--cut); color: var(--cut); }
+.plus { width: 30px; height: 30px; padding: 0; font-size: 20px; line-height: 1; border-color: var(--live); color: var(--live); }
+.levelmaster { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 14px 0 18px; }
+.levelmaster .mid { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.warn { align-self: start; margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: 12px; line-height: 1.25; color: var(--mute); }
+.warn svg { width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.warn b { font-size: 22px; line-height: 1.1; }
+.warn.offline { color: var(--pending); }
+.warn.cut { color: var(--cut); }
+.warn.fine { color: var(--live); }
+.tile .meta .off { color: var(--pending); }
+.levelmaster .cap2 { font-size: 12px; letter-spacing: .22em; font-weight: 600; text-transform: uppercase; margin-top: 4px; }
+
+.slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.slot { border: 2px solid var(--cable); border-radius: 8px; padding: 5px 7px; font-size: 12px; min-height: 44px; text-align: left;
+        background: transparent; cursor: default; overflow: hidden; }
+.slot.admin { cursor: pointer; }
+.slot .n { color: var(--cable); font-size: 11px; display: block; }
+.slot .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.slot.unused { opacity: .45; border: 1px dashed var(--cable); }
+.slot.cutsome { border-color: var(--cut); background: color-mix(in srgb, var(--cut) 9%, transparent); }
+
+.group { margin: 14px 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.tile { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px;
+        border: 1px solid var(--rule); border-radius: 10px; margin-bottom: 8px; background: var(--tile); }
+.tile.cut { border-color: color-mix(in srgb, var(--cut) 60%, transparent); }
+.tile .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .eui { color: var(--mute); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; margin: 1px 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .meta { color: var(--mute); font-size: 13px; display: flex; gap: 2px 9px; flex-wrap: wrap; }
+.tile .meta .low { color: var(--cut); }
+.tile .meta .bat { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.tile .meta .bat svg .fill { fill: currentColor; stroke: none; }
+.tile .meta .bat svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tile .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.tile select { background: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; font-size: 13px; min-width: 0; flex: 0 1 auto; max-width: 9.5em; }
+.badge { font-size: 11px; border: 1px solid var(--rule); border-radius: 999px; padding: 0 7px; color: var(--mute); }
+.badge.pending { border-color: var(--pending); color: var(--pending); }
+.tile .x { margin-left: auto; flex: none; padding: 0 2px; }
+.empty { color: var(--cable); font-size: 13px; padding: 8px 2px; }
+.upd { font-size: 12px; padding: 1px 9px; border-radius: 999px; border-color: var(--live); color: var(--live); white-space: nowrap; }
+.upd.run { border-color: var(--pending); color: var(--pending); }
+.upd.fail { border-color: var(--cut); color: var(--cut); }
+
+/* ---- guarded switch, after the switch of the app ---- */
+.gs { position: relative; width: var(--s); height: var(--s); user-select: none; -webkit-user-select: none; touch-action: none;
+      perspective: calc(var(--s) * 6); margin-bottom: calc(var(--s) * .06); }
+.gs .plate { position: absolute; inset: 0; border-radius: calc(var(--s) * .07); border: 1px solid var(--sw-edge);
+  background: repeating-linear-gradient(135deg, var(--plate) 0 calc(var(--s) * .13), var(--stripe) calc(var(--s) * .13) calc(var(--s) * .22)), var(--plate); }
+.gs .screw { position: absolute; width: calc(var(--s) * .1); height: calc(var(--s) * .1); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #c9ced6, #6c7480 55%, #2c313a 60%, #7d8591 64%, #454c57); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.gs .screw:nth-of-type(1) { left: 8%; top: 8%; } .gs .screw:nth-of-type(2) { right: 8%; top: 8%; }
+.gs .screw:nth-of-type(3) { left: 8%; bottom: 8%; } .gs .screw:nth-of-type(4) { right: 8%; bottom: 8%; }
+/* the sign has the same width for LINK and CUT */
+.gs .word { display: inline-block; width: auto; }
+.gs .sign .word { height: .74em; filter: drop-shadow(0 0 calc(var(--s) * .03) var(--lamp)); }
+.gs .label .word { height: .84em; vertical-align: -.16em; }
+.gs .sign { display: flex; align-items: center; justify-content: center; height: 1.5em; position: absolute; left: 50%; top: 7%; transform: translateX(-50%); width: 4.4em; text-align: center; white-space: nowrap; background: var(--sw-sign); border: 1px solid #525252;
+  border-radius: calc(var(--s) * .025); padding: 0; font-size: calc(var(--s) * .085); line-height: 1.5;
+  letter-spacing: .08em; font-weight: 700; color: var(--lamp); text-shadow: 0 0 calc(var(--s) * .04) var(--lamp);
+  box-shadow: 0 0 calc(var(--s) * .05) color-mix(in srgb, var(--lamp) 55%, transparent); }
+.gs .label { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font-size: calc(var(--s) * .13); line-height: 1.2;
+  letter-spacing: .06em; color: var(--label); font-weight: 600; }
+.gs .label i { font-style: normal; color: var(--sw-text); margin-right: .2em; font-size: 1.15em; }
+.gs.small .label { font-size: calc(var(--s) * .15); bottom: 7%; }
+.gs.small .screw:nth-of-type(3), .gs.small .screw:nth-of-type(4) { display: none; }
+.gs .knob { position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: linear-gradient(#d9d9d9, #616161); box-shadow: 0 calc(var(--s) * .015) calc(var(--s) * .03) rgba(0,0,0,.55); }
+.gs .knob::before { content: ""; position: absolute; inset: 9%; border-radius: 50%; background: #121212; }
+.gs .cap { position: absolute; inset: 14%; border-radius: 50%; border: 1px solid rgba(255,255,255,.4);
+  background: radial-gradient(circle at 38% 32%, var(--lamp), color-mix(in srgb, var(--lamp) 55%, #000));
+  box-shadow: 0 0 calc(var(--s) * .06) color-mix(in srgb, var(--lamp) 70%, transparent); transition: transform .12s, filter .12s; cursor: pointer; }
+.gs.pressing .cap { transform: scale(.93); filter: brightness(.72); }
+.gs svg.ring { position: absolute; left: 50%; top: 50%; width: 56%; height: 56%; transform: translate(-50%, -50%) rotate(-90deg); pointer-events: none; }
+.gs svg.ring circle { fill: none; stroke: var(--action); stroke-width: 4; }
+.gs .count { position: absolute; right: 3%; top: 50%; transform: translateY(-50%); font-size: calc(var(--s) * .12); font-weight: 700;
+  width: 16%; text-align: center; pointer-events: none; color: var(--sw-text); }
+.gs .cover { position: absolute; inset: 0; border-radius: calc(var(--s) * .07); transform-origin: 50% 0;
+  transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); pointer-events: none;
+  border: calc(var(--s) * .06) solid; border-color: rgba(219, 255, 237, .7) rgba(43, 153, 107, .6) rgba(13, 54, 38, .85);
+  background: linear-gradient(135deg, transparent 26%, rgba(255,255,255,.26) 26.5%, rgba(255,255,255,.12) 39%, transparent 39.5%,
+              transparent 46%, rgba(255,255,255,.15) 46.5%, rgba(255,255,255,.08) 51%, transparent 51.5%), var(--guard);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), calc(var(--s) * .012) calc(var(--s) * .03) calc(var(--s) * .04) var(--sw-shadow); }
+.gs.open .cover { transform: rotateX(101deg); background: var(--sw-open); box-shadow: none; }
+.gs .hinge { position: absolute; left: 20%; right: 20%; top: calc(var(--s) * -.025); height: calc(var(--s) * .035); border-radius: 2px;
+  background: linear-gradient(#d0d4da, #6e7682); pointer-events: none; }
+.gs .hinge::before, .gs .hinge::after { content: ""; position: absolute; top: -40%; width: 16%; height: 180%; background: #0c0c0c; border-radius: 2px; }
+.gs .hinge::before { left: 8%; } .gs .hinge::after { right: 8%; }
+.gs .lip { position: absolute; left: 22%; right: 22%; bottom: calc(var(--s) * -.07); height: max(16px, calc(var(--s) * .16));
+  cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.gs .lip::before { content: ""; width: 64%; height: max(4px, calc(var(--s) * .05)); border-radius: 3px;
+  background: linear-gradient(rgba(219,255,237,.8), #2B996B, #0d3626); }
+.gs.open .lip { display: none; }
+.gs:not(.open) .cap { pointer-events: none; }
+
+dialog { background: var(--deck); color: var(--text); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; width: min(560px, 92vw); }
+dialog::backdrop { background: var(--backdrop); }
+dialog h3 { margin: 0 0 12px; }
+dialog label { display: block; font-size: 13px; color: var(--mute); margin: 10px 0 3px; }
+dialog input, dialog select { width: 100%; background: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 7px 9px; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+dialog .err { color: var(--cut); font-size: 13px; min-height: 1.3em; margin-top: 8px; }
+.logbox { color: var(--mute); font-size: 13px; max-height: 60vh; overflow: auto; }
+.logbox div { border-top: 1px solid var(--rule); padding: 4px 0; display: flex; gap: 12px; }
+.logbox time { color: var(--cable); min-width: 118px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 0 0 14px; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; cursor: pointer; color: var(--mute); }
+.tabs button.on { color: var(--text); border-bottom-color: var(--live); }
+dialog.wide { width: min(720px, 94vw); }
+/* settings: facts tables and the hardware graphs */
+:root { --series-1: #338ced; --series-2: #e76624; }
+:root[data-theme="light"] { --series-1: #257de0; --series-2: #f47230; }
+table.facts { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.facts th { text-align: left; font-weight: 400; color: var(--mute); padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top; width: 1%; }
+table.facts td { padding: 6px 0; }
+table.facts tr + tr th, table.facts tr + tr td { border-top: 1px solid var(--rule); }
+table.facts a, dialog .hint a { color: var(--live); }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+.charts .chart:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 620px) { .charts { grid-template-columns: 1fr; } }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; margin-bottom: 2px; }
+.chart-head b { font-weight: 600; } .chart-head span { color: var(--mute); }
+.chart-head .legend { display: flex; gap: 10px; }
+.chart-plot { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: none; }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { fill: var(--mute); font-size: 9px; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart .line.s1, .chart .dot.s1 { stroke: var(--series-1); } .chart .line.s2, .chart .dot.s2 { stroke: var(--series-2); }
+.chart .dot { fill: var(--deck); stroke-width: 2; }
+.chart .cross { stroke: var(--cable); stroke-width: 1; stroke-dasharray: 3 3; }
+.sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+.sw.s1 { background: var(--series-1); } .sw.s2 { background: var(--series-2); }
+.chart-tip { position: absolute; top: 4px; background: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px; font-size: 12px; pointer-events: none; white-space: nowrap; }
+.chart-tip b { display: block; font-weight: 600; }
+.list { max-height: 34vh; overflow: auto; margin-bottom: 6px; }
+.list .item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.list .item:first-child { border-top: 0; }
+.list .item .grow { flex: 1; min-width: 0; }
+.list .item small { color: var(--mute); display: block; }
+.list .item.off { opacity: .5; }
+.list input[type=checkbox] { width: auto; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+h4.sub { margin: 16px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.ok { color: var(--live); font-size: 13px; min-height: 1.3em; margin-top: 8px; }
+#fail { color: var(--cut); text-align: center; padding: 8px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <img class="symbol" id="symbol" src="/static/symbol.svg" alt="">
+  <img class="wordmark" id="wordmark" src="/static/wordmark.svg" alt="cybersnip">
+  <button class="btn icon" id="logBtn" type="button" title="Recent commands" aria-label="Recent commands">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg>
+  </button>
+  <button class="btn icon" id="settingsBtn" type="button" title="Settings" aria-label="Settings" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.600-1.500L14 2.500h-4l-.5 2.600a7.600 7.600 0 0 0-2.600 1.500l-2.300-1-2 3.400 2 1.500a7.600 7.600 0 0 0 0 3l-2 1.500 2 3.400 2.300-1a7.600 7.600 0 0 0 2.600 1.500l.5 2.600h4l.5-2.600a7.600 7.600 0 0 0 2.600-1.500l2.300 1 2-3.400z"/></svg>
+  </button>
+  <button class="btn icon" id="themeBtn" type="button" aria-label="Switch between light and dark">
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>
+  </button>
+  <div class="who" id="who"></div>
+</header>
+<div id="fail"></div>
+<section class="master">
+  <div>
+    <p id="masterStatus"></p>
+    <p class="hint">Hold the lip of a cover for 1 second, then the button for <span id="hold">3</span> seconds.</p>
+  </div>
+</section>
+<main class="columns" id="columns"></main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+let cfg = null, last = "", busy = 0, holdSeconds = 3;
+const LIP_SECONDS = 1, COVER_CLOSE_SECONDS = 8;
+
+async function api(method, path, body) {
+  const r = await fetch("/api/v1" + path, { method, headers: body ? { "Content-Type": "application/json" } : {},
+                                             body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch (e) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+/* Guarded switch: lift the cover at its lip (1 s), then hold the round button (hold time).
+   disconnected: current state; fire(): called once the button was held long enough. */
+function guardedSwitch(size, disconnected, fire) {
+  const lamp = disconnected ? "var(--sw-cut)" : "var(--sw-live)", action = disconnected ? "var(--sw-live)" : "var(--sw-cut)";
+  const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  ring.setAttribute("class", "ring"); ring.setAttribute("viewBox", "0 0 100 100");
+  ring.innerHTML = '<circle cx="50" cy="50" r="46" stroke-dasharray="0 1000"/>';
+  const sweep = ring.querySelector("circle");
+  const DASH = 5.6, GAP = 4.2, ROUND = 2 * Math.PI * 46;
+  const setSweep = (p) => {
+    const n = Math.floor(p * ROUND / (DASH + GAP));
+    sweep.setAttribute("stroke-dasharray", (DASH + " " + GAP + " ").repeat(n) + "0 1000");
+  };
+  const count = h("div", { class: "count" });
+  const cap = h("div", { class: "cap" });
+  const lip = h("div", { class: "lip", title: "Hold for 1 second to lift the cover" });
+  const el = h("div", { class: "gs" + (size < 110 ? " small" : ""), style: `--s:${size}px;--lamp:${lamp};--action:${action};--label:${disconnected ? "var(--sw-cut-label)" : "var(--sw-live-label)"}` },
+    h("div", { class: "plate" }, h("span", { class: "screw" }), h("span", { class: "screw" }), h("span", { class: "screw" }), h("span", { class: "screw" })),
+    h("div", { class: "sign" }, word(disconnected ? "CUT" : "LINK")),
+    h("div", { class: "label" }, h("i", {}, "\u2702"), word("snip")),
+    h("div", { class: "knob" }, cap), ring, count,
+    h("div", { class: "cover" }), h("div", { class: "hinge" }), lip);
+  let open = false, lipTimer = 0, holdTimer = 0, tick = 0, closeTimer = 0, fired = false;
+  const setOpen = (v) => {
+    if (v === open) return;
+    open = v; el.classList.toggle("open", v); busy += v ? 1 : -1;
+    clearTimeout(closeTimer);
+    if (v) closeTimer = setTimeout(() => setOpen(false), COVER_CLOSE_SECONDS * 1000);
+    else if (!v) refreshSoon();
+  };
+  lip.addEventListener("pointerdown", (e) => { e.preventDefault(); lipTimer = setTimeout(() => setOpen(true), LIP_SECONDS * 1000); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) lip.addEventListener(ev, () => clearTimeout(lipTimer));
+  el.querySelector(".plate").addEventListener("click", () => { if (open && !holdTimer) setOpen(false); });
+  const release = () => {
+    if (!holdTimer) return;
+    clearTimeout(holdTimer); clearInterval(tick); holdTimer = 0;
+    el.classList.remove("pressing"); count.textContent = "";
+    setSweep(0);
+    if (open && !fired) { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(false), COVER_CLOSE_SECONDS * 1000); }
+  };
+  cap.addEventListener("pointerdown", (e) => {
+    if (!open) return;
+    e.preventDefault(); cap.setPointerCapture(e.pointerId);
+    fired = false; clearTimeout(closeTimer); el.classList.add("pressing");
+    const start = Date.now();
+    count.textContent = holdSeconds;
+    tick = setInterval(() => {
+      const t = (Date.now() - start) / 1000;
+      count.textContent = Math.max(1, Math.ceil(holdSeconds - t));
+      setSweep(Math.min(1, t / holdSeconds));
+    }, 50);
+    holdTimer = setTimeout(async () => {
+      fired = true; release();
+      try { await fire(); } catch (err) { showFail(err.message); }
+      setOpen(false);
+    }, holdSeconds * 1000);
+  });
+  for (const ev of ["pointerup", "pointercancel"]) cap.addEventListener(ev, release);
+  return el;
+}
+
+/* Beside a master switch: a warning triangle with the number while something is wrong, a green tick otherwise. */
+function warning(kind, n, text, okText, title) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.innerHTML = n ? '<path d="M12 3.5 22 20.500H2z"/><path d="M12 10v5"/><path d="M12 17.800v.200"/>'
+                    : '<circle cx="12" cy="12" r="10"/><path d="m7 12.500 3.500 3.500 6.500-7.500"/>';
+  return h("div", { class: "warn " + (n ? kind : "fine"), title: n ? title : "" }, svg, n ? h("b", {}, n) : null, n ? text : okText);
+}
+
+/* Battery outline in front of the voltage (Feather icon set, MIT License). */
+function batteryIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = '<rect x="1" y="6" width="18" height="12" rx="2"/><rect class="fill" x="4.5" y="9" width="11" height="6"/><path d="M23 13v-2"/>';
+  return svg;
+}
+
+function ago(ts, now) {
+  if (!ts) return "no contact yet";
+  const s = Math.max(0, now - ts);
+  if (s < 90) return "just now";
+  if (s < 5400) return Math.round(s / 60) + " min ago";
+  if (s < 129600) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " d ago";
+}
+
+function showFail(msg) { const f = $("#fail"); f.textContent = msg; f.style.display = msg ? "block" : "none"; if (msg) setTimeout(() => showFail(""), 8000); }
+
+async function send(body) { await api("POST", "/command", body); await refresh(true); }
+
+function render() {
+  const admin = cfg.role === "admin", now = cfg.server_time;
+  holdSeconds = cfg.hold_seconds; $("#hold").textContent = holdSeconds;
+  const all = cfg.levels.flatMap(l => l.snips), cut = all.filter(s => s.state === "disconnected").length;
+  $("#masterStatus").replaceChildren(h("span", { class: "dot" + (cut ? " cut" : "") }),
+    `${cfg.tenant} \u00b7 ${all.length} cybersnips` + (cut ? `, ${cut} disconnected` : ", all connected"));
+
+  $("#columns").replaceChildren(...cfg.levels.map(level => {
+    const lcut = level.snips.filter(s => s.state === "disconnected").length;
+    const loff = level.snips.filter(s => s.offline).length;
+    const levelAllCut = level.snips.length > 0 && lcut === level.snips.length;
+    const used = level.groups.filter(g => g.used);
+    const tiles = [];
+    const sections = [...used.map(g => [g.position, `${g.position} \u00b7 ${g.name}`]), [null, "No group"]];
+    for (const [pos, title] of sections) {
+      const inside = level.snips.filter(s => s.position === pos);
+      if (!inside.length && pos === null) continue;
+      tiles.push(h("div", { class: "group" }, title));
+      if (!inside.length) tiles.push(h("div", { class: "empty" }, "No cybersnip in this group."));
+      for (const s of inside) {
+        const isCut = s.state === "disconnected";
+        tiles.push(h("div", { class: "tile" + (isCut ? " cut" : "") },
+          guardedSwitch(72, isCut, () => send({ target: "device", dev_eui: s.dev_eui, action: isCut ? "connect" : "disconnect" })),
+          h("div", {},
+            h("div", { class: "name", title: s.dev_eui }, s.name),
+            h("div", { class: "eui", title: "DevEUI of the device in LoRaWAN" }, "DevEUI: " + s.dev_eui.toUpperCase()),
+            h("div", { class: "meta" },
+              h("span", { class: "bat" + (s.battery_v != null && s.battery_v < 2.4 ? " low" : ""), title: "Battery voltage" },
+                batteryIcon(), s.battery_v != null ? s.battery_v.toFixed(2) + " V" : "\u2013 V"),
+              h("span", { class: s.offline ? "off" : "", title: s.offline ? "Offline: no contact for more than 15 minutes" : "" },
+                (s.offline ? "\u26a0 " : "") + ago(s.last_seen, now)),
+              h("span", { title: "Firmware version" }, s.version != null ? "FW " + s.version : "FW \u2013")),
+            h("div", { class: "row" },
+              admin && h("select", { title: "Group and position in the app", onchange: async (e) => {
+                  try { await api("PUT", "/snips/" + s.dev_eui, { position: +e.target.value }); } catch (err) { showFail(err.message); }
+                  refresh(true); },
+                  onfocus: () => busy++, onblur: () => busy-- },
+                h("option", { value: 0, selected: s.position == null }, "No group"),
+                used.map(g => h("option", { value: g.position, selected: g.position === s.position }, `${g.position} \u00b7 ${g.name}`))),
+              s.pending && h("span", { class: "badge pending", title: "Sent; the device confirms with its next heartbeat" }, s.pending + " pending"),
+              s.state === "unknown" && !s.pending && h("span", { class: "badge" }, "state unknown"),
+              s.demo && h("span", { class: "badge" }, "demo"),
+              updateControl(s, admin),
+              admin && h("button", { class: "link x", title: "Rename or remove", onclick: () => editSnip(s) }, "\u22ef")))));
+      }
+    }
+    return h("section", { class: "column" },
+      h("div", { class: "head" },
+        h("div", { class: "title" }, h("h2", {}, level.name),
+          h("div", { class: "count" }, `${level.snips.length} cybersnips` + (lcut ? `, ${lcut} disconnected` : ""))),
+        admin && h("button", { class: "link", title: "Rename this level", onclick: () => renameLevel(level) }, "\u270e"),
+        admin && h("button", { class: "btn plus", title: "Add a cybersnip to this level", onclick: () => addSnip(level) }, "+")),
+      h("div", { class: "levelmaster" },
+        warning("offline", loff, "offline", "all online", "No contact for more than 15 minutes"),
+        h("div", { class: "mid" },
+          guardedSwitch(132, levelAllCut, () => send({ target: "level", level: level.no, action: levelAllCut ? "connect" : "disconnect" })),
+          h("div", { class: "cap2" }, "Master snip")),
+        warning("cut", lcut, "disconnected", "all connected", "Network disconnected by these cybersnips")),
+      h("div", { class: "slots" }, level.groups.map(g => h("button", {
+          class: "slot" + (g.used ? "" : " unused") + (admin ? " admin" : "") + (g.disconnected ? " cutsome" : ""),
+          title: admin ? "Name this position or clear it" : "", onclick: admin ? () => editGroup(level, g) : null },
+        h("span", { class: "n" }, g.position + (g.used ? ` \u00b7 ${g.devices}` : "")),
+        h("span", { class: "t" }, g.used ? g.name : "unused")))),
+      tiles.length ? tiles : h("div", { class: "empty" }, admin ? "No cybersnip yet. Add one with +." : "No cybersnip yet."));
+  }));
+}
+
+/* The words on the switch as outlines in the wordmark typeface (Neuropol), which is not available as a web font here. */
+const WORDS = {
+  snip: { box: "34 -729 2786 898", d: "M34 -386C34 -294 116 -238 277 -238H501C604 -238 633 -218 633 -187V-151C633 -120 604 -101 497 -101H73C43 -101 36 -84 36 -51C36 -17 43 0 73 0H478C679 0 761 -57 761 -153V-185C761 -281 684 -337 497 -337H276C196 -337 160 -357 160 -388V-414C160 -445 196 -464 271 -464H409C439 -464 446 -481 446 -514C446 -548 439 -565 409 -565H272C116 -565 34 -508 34 -415ZM925 4C968 4 989 -5 989 -43V-391C989 -432 1037 -464 1149 -464H1359C1471 -464 1519 -432 1519 -391V-43C1519 -5 1540 4 1582 4C1625 4 1646 -5 1646 -43V-391C1646 -508 1551 -565 1363 -565H1145C957 -565 862 -508 862 -391V-43C862 -5 883 4 925 4ZM1893 -515C1893 -553 1872 -562 1829 -562C1787 -562 1766 -553 1766 -515V-43C1766 -5 1787 4 1829 4C1872 4 1893 -5 1893 -43ZM1750 -667C1750 -624 1773 -605 1829 -605C1885 -605 1908 -624 1908 -667C1908 -710 1885 -729 1829 -729C1773 -729 1750 -710 1750 -667ZM2140 0H2536C2724 0 2819 -57 2819 -174V-391C2819 -507 2724 -565 2536 -565H2296C2108 -565 2013 -507 2013 -391V121C2013 159 2034 168 2076 168C2119 168 2140 159 2140 121ZM2140 -101V-391C2140 -431 2188 -464 2300 -464H2532C2644 -464 2692 -431 2692 -391V-174C2692 -133 2644 -101 2532 -101Z" },
+  LINK: { box: "43 -729 3165 734", d: "M833 0C865 0 871 -19 871 -55C871 -90 865 -108 833 -108H343C226 -108 176 -143 176 -186V-682C176 -720 153 -729 109 -729C66 -729 43 -720 43 -682V-186C43 -62 142 0 339 0ZM1143 -682C1143 -720 1120 -729 1076 -729C1033 -729 1010 -720 1010 -682V-43C1010 -5 1033 4 1076 4C1120 4 1143 -5 1143 -43ZM2151 4C2197 4 2220 -4 2220 -43V-682C2220 -720 2197 -729 2153 -729C2110 -729 2087 -720 2087 -682V-170L1474 -692C1443 -718 1424 -729 1380 -729C1339 -729 1317 -719 1317 -682V-43C1317 -5 1340 4 1383 4C1427 4 1450 -5 1450 -43V-554L2072 -30C2107 -1 2115 4 2151 4ZM2527 -682C2527 -720 2504 -729 2460 -729C2417 -729 2394 -720 2394 -682V-43C2394 -5 2417 4 2460 4C2504 4 2527 -5 2527 -43V-299L3072 -10C3091 0 3108 4 3153 4C3182 4 3207 -11 3207 -42C3207 -61 3197 -77 3175 -88L2623 -368L3157 -637C3179 -648 3189 -664 3189 -683C3189 -714 3164 -729 3135 -729C3090 -729 3073 -725 3054 -715L2527 -431Z" },
+  CUT: { box: "38 -729 2831 734", d: "M825 0C857 0 863 -19 863 -54C863 -90 857 -108 825 -108H338C221 -108 170 -143 170 -186V-539C170 -583 221 -617 338 -617H824C856 -617 863 -635 863 -671C863 -707 856 -725 824 -725H334C137 -725 38 -664 38 -539V-186C38 -62 137 0 334 0ZM1623 0C1820 0 1919 -62 1919 -186V-682C1919 -720 1896 -729 1853 -729C1809 -729 1786 -720 1786 -682V-186C1786 -143 1736 -108 1619 -108H1319C1202 -108 1152 -143 1152 -186V-682C1152 -720 1129 -729 1085 -729C1042 -729 1019 -720 1019 -682V-186C1019 -62 1118 0 1315 0ZM2829 -617C2861 -617 2868 -635 2868 -671C2868 -707 2861 -725 2829 -725H2093C2061 -725 2054 -707 2054 -671C2054 -635 2061 -617 2093 -617H2394V-43C2394 -5 2417 4 2460 4C2504 4 2527 -5 2527 -43V-617Z" }
+};
+function word(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", WORDS[name].box);
+  svg.setAttribute("class", "word");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", name);
+  svg.innerHTML = `<path fill="currentColor" d="${WORDS[name].d}"/>`;
+  return svg;
+}
+
+/* Firmware: a button while a newer image is offered, the progress while one is transferred. */
+function updateControl(s, admin) {
+  const u = s.update;
+  if (!u) return null;
+  if (u.state === "failed")
+    return h("button", { class: "btn upd fail", title: "Update failed: " + (u.error || "unknown") + ". Click to clear.",
+      onclick: admin ? async () => { try { await api("DELETE", `/snips/${s.dev_eui}/update`); } catch (e) { showFail(e.message); } refresh(true); } : null },
+      "update failed");
+  if (u.state) {
+    const text = u.state === "ready" ? `FW ${u.target}: restarting` : u.state === "requested" ? `FW ${u.target}: waiting` : `FW ${u.target}: ${u.progress ?? 0} %`;
+    return h("button", { class: "btn upd run", title: admin ? "Update running. Click to abort." : "Update running",
+      onclick: admin ? () => abortUpdate(s) : null }, text);
+  }
+  if (u.available != null && admin)
+    return h("button", { class: "btn upd", title: "Newer firmware is available", onclick: () => startUpdate(s) }, `Update to FW ${u.available}`);
+  if (u.available != null) return h("span", { class: "badge" }, `FW ${u.available} available`);
+  return null;
+}
+function startUpdate(s) {
+  dialog(`Update ${s.name}`, [h("p", {}, `Install firmware ${s.update.available} over LoRaWAN? The cybersnip keeps its switching state.`),
+      !s.demo && h("p", { class: "hint" }, "On battery power one fragment is sent per heartbeat: the transfer takes hours to days and costs battery charge.")],
+    "Start update", () => api("POST", `/snips/${s.dev_eui}/update`));
+}
+function abortUpdate(s) {
+  dialog(`Abort the update of ${s.name}?`, [h("p", {}, "The cybersnip keeps its current firmware.")], "Abort update",
+    () => api("DELETE", `/snips/${s.dev_eui}/update`));
+}
+
+/* ---- dialogs ---- */
+function dialog(title, fields, submitLabel, onSubmit, extra) {
+  const form = $("#dlgForm"), dlg = $("#dlg"), err = h("div", { class: "err" });
+  busy++;
+  const close = () => { dlg.close(); };
+  form.replaceChildren(h("h3", {}, title), ...fields.filter(Boolean), err,
+    h("div", { class: "actions" }, extra, h("button", { class: "btn", type: "button", onclick: close }, "Cancel"),
+      h("button", { class: "btn primary", type: "submit" }, submitLabel)));
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await onSubmit(Object.fromEntries(new FormData(form))); close(); } catch (x) { err.textContent = x.message; }
+  };
+  dlg.onclose = () => { busy--; refresh(true); };
+  dlg.showModal();
+}
+const field = (label, name, value = "", attrs = {}) => [h("label", { for: "f_" + name }, label), h("input", { id: "f_" + name, name, value, autocomplete: "off", ...attrs })];
+
+function renameLevel(level) {
+  dialog("Level " + level.no, field("Name", "name", level.name, { maxlength: 40, required: "" }), "Save",
+    v => api("PUT", "/levels/" + level.no, { name: v.name }));
+}
+function editGroup(level, g) {
+  dialog(`${level.name} \u00b7 position ${g.position}`,
+    [...field("Group name (empty: position unused, greyed out in the app)", "name", g.name || "", { maxlength: 40 })], "Save",
+    v => api("PUT", `/levels/${level.no}/groups/${g.position}`, { name: v.name }));
+}
+function editSnip(s) {
+  dialog(s.name, [...field("Name", "name", s.name, { maxlength: 40, required: "" }),
+      h("label", {}, "Level"), h("select", { name: "level" }, cfg.levels.map(l => h("option", { value: l.no, selected: l.no === s.level }, l.name))),
+      h("label", {}, "DevEUI"), h("input", { value: s.dev_eui, disabled: "" })], "Save",
+    v => api("PUT", "/snips/" + s.dev_eui, { name: v.name, level: +v.level }),
+    h("button", { class: "btn cut", type: "button", onclick: async () => {
+      if (confirm(`Take "${s.name}" off the dashboard? The device stays in ChirpStack.`)) { await api("DELETE", "/snips/" + s.dev_eui); $("#dlg").close(); } } }, "Remove"));
+}
+async function addSnip(level) {
+  let free = [];
+  try { free = await api("GET", "/devices/unassigned"); } catch (e) { showFail(e.message); }
+  const used = level.groups.filter(g => g.used);
+  dialog("Add a cybersnip to " + level.name, [
+      h("label", {}, "Device from ChirpStack"),
+      h("select", { name: "existing" }, h("option", { value: "" }, free.length ? "\u2013 choose \u2013" : "none unassigned"),
+        free.map(d => h("option", { value: d.dev_eui }, `${d.name} (${d.dev_eui})`))),
+      h("label", {}, "Group"),
+      h("select", { name: "position" }, h("option", { value: "" }, "No group"), used.map(g => h("option", { value: g.position }, `${g.position} \u00b7 ${g.name}`))),
+      h("div", { class: "group" }, "or register a new device"),
+      ...field("DevEUI (16 hex digits)", "dev_eui", "", { pattern: "[0-9a-fA-F]{16}" }),
+      ...field("AppKey (32 hex digits)", "app_key", "", { pattern: "[0-9a-fA-F]{32}" }),
+      ...field("Name", "name", "", { maxlength: 40 })], "Add",
+    v => {
+      const body = { level: level.no };
+      if (v.position) body.position = +v.position;
+      if (v.existing) body.dev_eui = v.existing;
+      else if (v.dev_eui) { body.dev_eui = v.dev_eui; if (v.app_key) body.app_key = v.app_key; }
+      else throw new Error("Choose a device or enter a DevEUI.");
+      if (v.name) body.name = v.name;
+      return api("POST", "/snips", body);
+    });
+}
+async function showLog() {
+  const dlg = $("#dlg"), form = $("#dlgForm"), box = h("div", { class: "logbox" }, "Loading\u2026");
+  busy++;
+  form.replaceChildren(h("h3", {}, "Recent commands"), box,
+    h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => dlg.close() }, "Close")));
+  form.onsubmit = (e) => e.preventDefault();
+  dlg.onclose = () => { busy--; refresh(true); };
+  dlg.showModal();
+  try {
+    const log = await api("GET", "/log");
+    box.replaceChildren(...(log.length ? log.map(l => h("div", {},
+      h("time", {}, new Date(l.ts * 1000).toLocaleString()), h("span", {}, `${l.who}: ${l.action} \u2013 ${l.detail}`)))
+      : [h("div", {}, "Nothing yet.")]));
+  } catch (e) { box.textContent = e.message; }
+}
+$("#logBtn").addEventListener("click", showLog);
+
+/* ---- light and dark theme: follows the system until chosen here ---- */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("#symbol").src = theme === "light" ? "/static/symbol-light.svg" : "/static/symbol.svg";
+  $("#wordmark").src = theme === "light" ? "/static/wordmark-light.svg" : "/static/wordmark.svg";
+  $("#themeBtn").title = theme === "light" ? "Dark theme" : "Light theme";
+}
+function storedTheme() { try { return localStorage.getItem("cybersnip-theme"); } catch (e) { return null; } }
+const systemLight = window.matchMedia("(prefers-color-scheme: light)");
+applyTheme(storedTheme() || (systemLight.matches ? "light" : "dark"));
+systemLight.addEventListener("change", (e) => { if (!storedTheme()) applyTheme(e.matches ? "light" : "dark"); });
+$("#themeBtn").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  try { localStorage.setItem("cybersnip-theme", next); } catch (e) {}
+  applyTheme(next);
+});
+
+/* ---- settings: one dialog, one tab per topic; add further tabs to SETTINGS_TABS ---- */
+const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString();
+const b64 = (buf) => { let t = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) t += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(t); };
+
+async function firmwareTab(body) {
+  const msg = h("div", { class: "err" }), list = h("div", { class: "list" }, "Loading\u2026");
+  const load = async () => {
+    const items = await api("GET", "/firmware");
+    list.replaceChildren(...(items.length ? items.map(f => h("div", { class: "item" + (f.active ? "" : " off") },
+      h("input", { type: "checkbox", checked: f.active ? "" : null, title: "Offer this image as an update",
+        onchange: async (e) => { try { await api("PUT", "/firmware/" + f.id, { active: e.target.checked }); await load(); } catch (x) { msg.textContent = x.message; } } }),
+      h("div", { class: "grow" }, `Firmware ${f.version} \u00b7 ${f.variant}`,
+        h("small", {}, `${(f.size / 1024).toFixed(1)} KB, ${f.fragments} fragments, ${f.dev_eui || "all cybersnips"}, added ${fmtDate(f.created)}`
+          + (f.in_use ? `, ${f.in_use} update(s) running` : ""))),
+      h("button", { class: "btn cut", type: "button", onclick: async () => {
+        if (!confirm(`Delete firmware ${f.version}?`)) return;
+        try { await api("DELETE", "/firmware/" + f.id); await load(); } catch (x) { msg.textContent = x.message; } } }, "Delete")))
+      : [h("div", { class: "empty" }, "No firmware image yet.")]));
+  };
+  const file = h("input", { type: "file", accept: ".bin,application/octet-stream" });
+  const version = h("input", { type: "number", min: 1, max: 65535, placeholder: "FW_VERSION of the image" });
+  const variant = h("select", {}, h("option", { value: "battery" }, "battery"), h("option", { value: "universal" }, "universal (PoE)"),
+    h("option", { value: "demo" }, "demo placeholder"));
+  const key = h("input", { type: "password", autocomplete: "off", placeholder: "64 hex digits", pattern: "[0-9a-fA-F]{64}" });
+  const eui = h("input", { placeholder: "empty: all cybersnips", pattern: "[0-9a-fA-F]{16}" });
+  const upload = h("button", { class: "btn primary", type: "button", onclick: async () => {
+    msg.textContent = "";
+    try {
+      const demo = variant.value === "demo";
+      if (!demo && !file.files[0]) throw new Error("Choose the firmware.bin.");
+      const image = demo ? b64(crypto.getRandomValues(new Uint8Array(4096))) : b64(await file.files[0].arrayBuffer());
+      await api("POST", "/firmware", { image, version: +version.value, variant: variant.value, key: key.value || null, dev_eui: eui.value || null });
+      file.value = ""; key.value = ""; await load();
+    } catch (x) { msg.textContent = x.message; }
+  } }, "Upload");
+  body.replaceChildren(
+    h("p", { class: "hint" }, "The newest ticked image is offered on the tiles of the cybersnips it fits."), list,
+    h("h4", { class: "sub" }, "Upload an image"),
+    h("div", { class: "two" },
+      h("div", {}, h("label", {}, "Image (firmware.bin)"), file), h("div", {}, h("label", {}, "Version"), version),
+      h("div", {}, h("label", {}, "Variant"), variant), h("div", {}, h("label", {}, "Only for DevEUI"), eui)),
+    h("label", {}, "Update key of the devices (UPDATE_KEY in secrets.h; signs the image, is not stored)"), key,
+    msg, h("div", { class: "actions" }, upload));
+  await load();
+}
+
+async function certsTab(body) {
+  const msg = h("div", { class: "err" }), done = h("div", { class: "ok" }), list = h("div", { class: "list" }, "Loading\u2026");
+  const load = async () => {
+    const items = await api("GET", "/certs");
+    list.replaceChildren(...items.map(c => h("div", { class: "item" + (c.revoked ? " off" : "") },
+      h("div", { class: "grow" }, c.name, c.own ? " (this browser)" : "",
+        h("small", {}, `${c.role}, issued ${fmtDate(c.created)}, serial ${c.serial.slice(0, 8)}\u2026` + (c.revoked ? ", revoked" : ""))),
+      !c.revoked && !c.own && h("button", { class: "btn cut", type: "button", onclick: async () => {
+        if (!confirm(`Revoke the certificate "${c.name}"? It stops working at once.`)) return;
+        try { await api("DELETE", "/certs/" + c.serial); await load(); } catch (x) { msg.textContent = x.message; } } }, "Revoke"),
+      !c.own && h("button", { class: "btn cut", type: "button", onclick: async () => {
+        if (!confirm(`Delete the certificate "${c.name}" from the list?` + (c.revoked ? "" : " It stops working at once.") + " This cannot be undone.")) return;
+        try { await api("DELETE", `/certs/${c.serial}/entry`); await load(); } catch (x) { msg.textContent = x.message; } } }, "Delete"))));
+  };
+  const name = h("input", { maxlength: 60, placeholder: "e.g. Night porter phone" });
+  const role = h("select", {}, h("option", { value: "operator" }, "operator \u2013 may switch (apps)"), h("option", { value: "admin" }, "admin \u2013 may also change the setup"));
+  const pw = h("input", { type: "password", autocomplete: "new-password", minlength: 8, placeholder: "at least 8 characters" });
+  const pw2 = h("input", { type: "password", autocomplete: "new-password", placeholder: "repeat" });
+  const issue = h("button", { class: "btn primary", type: "button", onclick: async () => {
+    msg.textContent = ""; done.textContent = "";
+    try {
+      if (pw.value !== pw2.value) throw new Error("The two passwords differ.");
+      const c = await api("POST", "/certs", { name: name.value, role: role.value, password: pw.value });
+      const bytes = Uint8Array.from(atob(c.p12), ch => ch.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/x-pkcs12" }));
+      const a = h("a", { href: url, download: c.filename }); document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      done.textContent = `${c.filename} downloaded. The server keeps no copy: to replace a lost file, issue a new certificate.`;
+      name.value = pw.value = pw2.value = ""; await load();
+    } catch (x) { msg.textContent = x.message; }
+  } }, "Issue and download");
+  body.replaceChildren(
+    h("p", { class: "hint" }, "A certificate is the only credential of an app or a browser. Its file is protected by the password you set here."), list,
+    h("h4", { class: "sub" }, "New certificate"),
+    h("div", { class: "two" },
+      h("div", {}, h("label", {}, "Name (person or device)"), name), h("div", {}, h("label", {}, "Role"), role),
+      h("div", {}, h("label", {}, "Password of the file"), pw), h("div", {}, h("label", {}, "Repeat the password"), pw2)),
+    msg, done, h("div", { class: "actions" }, issue));
+  await load();
+}
+
+/* ---- hardware: facts about the server and its load over the last 24 hours ---- */
+const fmtBytes = (n) => n == null ? "\u2013" : n >= 2 ** 30 ? (n / 2 ** 30).toFixed(1) + " GiB" : n >= 2 ** 20 ? (n / 2 ** 20).toFixed(0) + " MiB" : (n / 1024).toFixed(0) + " KiB";
+const fmtSpan = (s) => { if (s == null) return "\u2013"; const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} d ${hh} h` : hh ? `${hh} h ${m} min` : `${m} min`; };
+const fmtClock = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const usedOf = (used, total) => total ? `${fmtBytes(used)} of ${fmtBytes(total)} (${Math.round(100 * used / total)} %)` : "\u2013";
+const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
+
+/* One line chart: one y-axis from zero, thin lines, a crosshair with the values on hover. */
+function lineChart({ title, unit, t, series, max, digits = 1, wide = false }) {
+  const W = wide ? 678 : 330, H = 132, L = 36, Rm = 8, T = 8, B = 20, pw = W - L - Rm, ph = H - T - B;
+  const all = series.flatMap(x => x.values).filter(v => v != null);
+  const fmt = (v) => v == null ? "\u2013" : v.toFixed(digits) + (unit ? " " + unit : "");
+  const last = (x) => { for (let i = x.values.length - 1; i >= 0; i--) if (x.values[i] != null) return x.values[i]; return null; };
+  const head = h("div", { class: "chart-head" }, h("b", {}, title),
+    series.length === 1 ? h("span", {}, fmt(last(series[0])))
+      : h("span", { class: "legend" }, ...series.map((x, i) => h("span", {}, h("i", { class: "sw s" + (i + 1) }), `${x.name} ${fmt(last(x))}`))));
+  if (all.length < 2) return h("div", { class: "chart" }, head, h("div", { class: "hint" }, all.length ? "Collecting data: one value a minute." : "Not available on this system."));
+  const peak = Math.max(...all);
+  const step = [1, 2, 5].map(m => m * 10 ** Math.floor(Math.log10((max || peak || 1) / 2))).reverse().find(x => (max || peak || 1) / x >= 2) || 1;
+  const top = max || Math.max(step, Math.ceil(peak / step) * step);
+  const t0 = t[0], t1 = t[t.length - 1], x = (ts) => L + (t1 > t0 ? (ts - t0) / (t1 - t0) : 0) * pw, y = (v) => T + ph - Math.min(1, v / top) * ph;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title}, last ${fmtSpan(t1 - t0)}` });
+  for (let v = 0; v <= top + 1e-9; v += top / 2) {
+    svg.append(svgEl("line", { class: "grid", x1: L, x2: W - Rm, y1: y(v), y2: y(v) }),
+      svgEl("text", { class: "axis", x: L - 5, y: y(v) + 3, "text-anchor": "end" }, String(+v.toFixed(2))));
+  }
+  [[t0, "start"], [(t0 + t1) / 2, "middle"], [t1, "end"]].forEach(([ts, anchor]) =>
+    svg.append(svgEl("text", { class: "axis", x: x(ts), y: H - 5, "text-anchor": anchor }, fmtClock(ts))));
+  series.forEach((sr, i) => {
+    let d = "", pen = false;
+    sr.values.forEach((v, n) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(t[n]).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    svg.append(svgEl("path", { class: "line s" + (i + 1), d }));
+  });
+  const cross = svgEl("line", { class: "cross", y1: T, y2: T + ph, visibility: "hidden" });
+  const dots = series.map((_, i) => svgEl("circle", { class: "dot s" + (i + 1), r: 3.5, visibility: "hidden" }));
+  const tip = h("div", { class: "chart-tip", hidden: "" });
+  svg.append(cross, ...dots, svgEl("rect", { x: L, y: T, width: pw, height: ph, fill: "transparent" }));
+  const box = h("div", { class: "chart-plot" }, svg, tip);
+  const hide = () => { cross.setAttribute("visibility", "hidden"); dots.forEach(c => c.setAttribute("visibility", "hidden")); tip.hidden = true; };
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W;
+    if (px < L || px > W - Rm) return hide();
+    const ts = t0 + (px - L) / pw * (t1 - t0);
+    let n = 0; for (let k = 1; k < t.length; k++) if (Math.abs(t[k] - ts) < Math.abs(t[n] - ts)) n = k;
+    cross.setAttribute("x1", x(t[n])); cross.setAttribute("x2", x(t[n])); cross.setAttribute("visibility", "visible");
+    series.forEach((sr, i) => { const v = sr.values[n];
+      if (v == null) dots[i].setAttribute("visibility", "hidden");
+      else { dots[i].setAttribute("cx", x(t[n])); dots[i].setAttribute("cy", y(v)); dots[i].setAttribute("visibility", "visible"); } });
+    tip.replaceChildren(h("b", {}, fmtClock(t[n])), ...series.map((sr, i) => h("div", {}, h("i", { class: "sw s" + (i + 1) }), (series.length > 1 ? sr.name + " " : "") + fmt(sr.values[n]))));
+    tip.hidden = false; tip.style.left = Math.min(r.width - 120, Math.max(0, (x(t[n]) / W) * r.width + 8)) + "px";
+  });
+  return h("div", { class: "chart" }, head, box);
+}
+
+/* More values than the graphs can show: draw the average of each stretch instead of every value. */
+function thin(samples, most) {
+  const n = samples.t.length, per = Math.ceil(n / most);
+  if (per <= 1) return { ...samples, per: 1 };
+  const out = { per };
+  for (const [key, values] of Object.entries(samples)) {
+    out[key] = [];
+    for (let i = 0; i < n; i += per) {
+      const part = values.slice(i, i + per).filter(v => v != null);
+      out[key].push(!part.length ? null : key === "t" ? part[part.length - 1] : +(part.reduce((a, b) => a + b, 0) / part.length).toFixed(2));
+    }
+  }
+  return out;
+}
+
+async function hardwareTab(body) {
+  const d = await api("GET", "/hardware"), f = d.facts, s = thin(d.samples, 240);
+  const rows = [
+    ["Operating system", `${f.os} \u00b7 kernel ${f.kernel}`],
+    ["Processor", [f.cpu, f.cores ? `${f.cores} ${f.cores === 1 ? "core" : "cores"}` : null, f.architecture].filter(Boolean).join(" \u00b7 ")],
+    ["Memory", usedOf(f.memory_used, f.memory_total)],
+    ["Swap", f.swap_total ? usedOf(f.swap_used, f.swap_total) : "none"],
+    ["Disk (data folder)", usedOf(f.disk_used, f.disk_total)],
+    ["Database", fmtBytes(f.database_bytes)],
+    ["Load average", f.load ? `${f.load[0]} \u00b7 ${f.load[1]} \u00b7 ${f.load[2]} (1, 5, 15 minutes)` : "\u2013"],
+    ["Uptime", `server ${fmtSpan(f.uptime_s)} \u00b7 service ${fmtSpan(f.service_uptime_s)}`],
+    ["Python", f.python],
+  ];
+  const seconds = s.t.length > 1 ? s.t[s.t.length - 1] - s.t[0] : 0;
+  const span = !seconds ? null : seconds > 23.5 * 3600 ? "24 hours" : fmtSpan(seconds);
+  body.replaceChildren(
+    h("table", { class: "facts" }, ...rows.map(([k, v]) => h("tr", {}, h("th", { scope: "row" }, k), h("td", {}, v)))),
+    h("h4", { class: "sub" }, span ? `Load, last ${span}` : "Load"),
+    h("div", { class: "charts" },
+      lineChart({ title: "Processor", unit: "%", t: s.t, series: [{ name: "CPU", values: s.cpu }], max: 100 }),
+      lineChart({ title: "Memory", unit: "%", t: s.t, series: [{ name: "Memory", values: s.memory }], max: 100 }),
+      lineChart({ title: "Load average (1 min)", unit: "", t: s.t, series: [{ name: "Load", values: s.load }], digits: 2 }),
+      lineChart({ title: "Disk", unit: "%", t: s.t, series: [{ name: "Disk", values: s.disk }], max: 100 }),
+      lineChart({ title: "Network", unit: "kbit/s", t: s.t, series: [{ name: "received", values: s.rx }, { name: "sent", values: s.tx }], wide: true })),
+    h("p", { class: "hint" }, `Measured every ${d.interval_s} seconds and kept in memory for 24 hours` + (s.per > 1 ? `; the graphs show averages over ${Math.round(s.per * d.interval_s / 60)} minutes` : "") + ". The history starts again when the service is restarted."));
+}
+
+async function aboutTab(body) {
+  const a = await api("GET", "/about");
+  const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  body.replaceChildren(
+    h("table", { class: "facts" },
+      h("tr", {}, h("th", { scope: "row" }, "Version"), h("td", {}, `cybersnip server ${a.version}` + (a.build ? ` (build ${a.build})` : ""))),
+      h("tr", {}, h("th", { scope: "row" }, "Manual"), h("td", {}, link(a.links.manual_en, "English (PDF)"), " \u00b7 ", link(a.links.manual_de, "Deutsch (PDF)"))),
+      h("tr", {}, h("th", { scope: "row" }, "Source code"), h("td", {}, link(a.links.github, "github.com/CQ-DJ0SH/cybersnip"))),
+      h("tr", {}, h("th", { scope: "row" }, "Homepage"), h("td", {}, link(a.links.homepage, "cybersnip.de")))),
+    h("p", { class: "hint" }, "The links open on GitHub and on the homepage in a new tab."));
+}
+
+const SETTINGS_TABS = [["Firmware", firmwareTab], ["Certificates", certsTab], ["Hardware", hardwareTab], ["About", aboutTab]];
+function showSettings(start = 0) {
+  const dlg = $("#dlg"), form = $("#dlgForm"), body = h("div", {});
+  const tabs = h("div", { class: "tabs" });
+  const open = async (i) => {
+    [...tabs.children].forEach((b, n) => b.classList.toggle("on", n === i));
+    body.replaceChildren("Loading\u2026");
+    try { await SETTINGS_TABS[i][1](body); } catch (e) { body.replaceChildren(h("div", { class: "err" }, e.message)); }
+  };
+  SETTINGS_TABS.forEach(([title], i) => tabs.append(h("button", { type: "button", onclick: () => open(i) }, title)));
+  busy++; dlg.classList.add("wide");
+  form.replaceChildren(h("h3", {}, "Settings"), tabs, body,
+    h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => dlg.close() }, "Close")));
+  form.onsubmit = (e) => e.preventDefault();
+  dlg.onclose = () => { busy--; dlg.classList.remove("wide"); refresh(true); };
+  dlg.showModal(); open(start);
+}
+$("#settingsBtn").addEventListener("click", () => showSettings());
+
+/* ---- data ---- */
+let soon = 0;
+function refreshSoon() { clearTimeout(soon); soon = setTimeout(() => refresh(true), 150); }
+async function refresh(force) {
+  try {
+    const c = await api("GET", "/config");
+    const text = JSON.stringify({ ...c, server_time: Math.floor(c.server_time / 60) });
+    if (busy > 0 && !force) return;
+    if (busy > 0) return;            // never rebuild while a cover is open or a dialog is shown
+    if (text !== last) { cfg = c; last = text; render(); }
+  } catch (e) { showFail("No connection to the server: " + e.message); }
+}
+(async () => {
+  try { const me = await api("GET", "/me"); $("#who").replaceChildren(h("b", {}, me.tenant), h("br"), `${me.name} \u00b7 ${me.role}`);
+        $("#settingsBtn").hidden = me.role !== "admin"; }
+  catch (e) { showFail(e.message); }
+  await refresh(true);
+  setInterval(() => refresh(false), 5000);
+})();
+</script>
+</body>
+</html>

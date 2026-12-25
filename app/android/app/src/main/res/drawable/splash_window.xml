@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Window background before Android 12: ink colour with the start-up logo in the middle. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ink" />
+    <item android:drawable="@drawable/symbol" android:gravity="center" android:width="80dp" android:height="80dp" android:bottom="26dp" />
+    <item android:drawable="@drawable/wordmark" android:gravity="center" android:width="132dp" android:height="20dp" android:top="86dp" />
+</layer-list>

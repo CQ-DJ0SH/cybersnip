@@ -1,0 +1,21 @@
+﻿Item,Qty,Reference,Part,Manufacturer,Part number,Package,Approx. USD each
+1,1,U1,LoRaWAN module Wio-E5 (STM32WLE5JC),Seeed Studio,317990687,SMD,7.11
+2,2,"K1, K2","Signal relay, latching, 2 coils, DPDT, 3 V",Panasonic,TQ2SA-L2-3V-Z,SMD,3.98
+3,2,"J1, J2","RJ45 jack, shielded, with green/yellow LEDs",Würth Elektronik,634008137521,SMD,3.07
+4,1,J3,"Pin header 2 x 7, 1.27 mm, vertical (SWD + UART)",any,by value,SMD,0.32
+5,1,AE1,Chip antenna 868 MHz,Pulse,W3013,SMD,2.07
+6,1,J4,"Battery connector JST PH, 2-pin, right angle",JST,S2B-PH-SM4-TB,SMD,0.20
+7,1,BAT,Battery holder 2 x AA with cable and JST PH plug,Adafruit,4194,Kabel,
+8,1,SW2,"Reset button, 13 mm high",Würth Elektronik,430182130816,SMD 6 x 6 mm,
+9,4,"Q1, Q2, Q3, Q4","MOSFET N-channel, relay driver",Alpha & Omega,AO3400A,SOT-23,0.46
+10,1,Q5,"MOSFET P-channel, reverse polarity protection",Diodes Inc.,DMG2305UX-7,SOT-23,0.38
+11,4,"D3, D4, D5, D6",Flyback diode,Diodes Inc.,1N4148W-7-F,SOD-123,0.18
+12,1,F1,"Resettable fuse, 0.5 A, 6 V",Littelfuse,1206L050YR,1206,
+13,1,C5,"Buffer capacitor 100 µF, 6.3 V, X5R",Murata,GRM31CR60J107ME39L,1206,0.12
+14,1,C11,"Capacitor 1 nF, 2 kV, X7R",Yageo,CC1206KKX7RDBB102,1206,0.38
+15,2,"C1, C8","Capacitor 10 µF, min. 6.3 V, X5R",any,by value,0603,
+16,2,"C7, C9","Capacitor 100 nF, min. 10 V, X7R",any,by value,0603,
+17,4,"R5, R12, R13, R14","Resistor 470 Ω, 1 %",any,by value,0603,
+18,4,"R6, R7, R8, R9","Resistor 100 kΩ, 1 %",any,by value,0603,
+19,1,R10,"Resistor 1 MΩ, 1 %",any,by value,1206,
+20,1,R11,Jumper 0 Ω (antenna matching),any,by value,0402,

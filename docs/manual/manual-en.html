@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cybersnip – Manual</title>
+<meta name="author" content="CQ-DJ0SH">
+<link rel="stylesheet" href="manual.css">
+<style>@page { @bottom-left { content: "cybersnip · Manual 1.0"; } } @page :first { @bottom-left { content: none; } }</style>
+</head>
+<body>
+<span class="doc-title">Manual 1.0</span>
+
+<section class="cover">
+  <img class="symbol" src="../../logo/export/symbol-dark.svg" alt="">
+  <img class="wordmark" src="../../app/Cybersnip/Assets.xcassets/Wordmark.imageset/wordmark.svg" alt="cybersnip">
+  <h1>Manual</h1>
+  <div class="sub">Device, server, dashboard and apps: installing, setting up and operating the network disconnector controlled over LoRaWAN®.</div>
+  <div class="bar"></div>
+  <div class="meta"><span>Manual 1.0 · December 2026</span><span>Hardware Rev. 1.0 · Firmware 4 · Apps 1.0</span><span>cybersnip.de</span></div>
+</section>
+
+<h2 class="first"><span class="no">Contents</span>What this manual covers</h2>
+<ol class="toc">
+  <li><span class="n">1</span><span>About cybersnip</span><span class="d">what it does, how the parts work together, state of development</span></li>
+  <li><span class="n">2</span><span>The device</span><span class="d">connections, LEDs, self-test, batteries, enclosure, installation</span></li>
+  <li><span class="n">3</span><span>Installing the server</span><span class="d">installer, first tenant, first certificate, updates</span></li>
+  <li><span class="n">4</span><span>The dashboard</span><span class="d">switching, levels and groups, devices, firmware, certificates</span></li>
+  <li><span class="n">5</span><span>The apps</span><span class="d">certificate import, switching, single devices, firmware update</span></li>
+  <li><span class="n">6</span><span>Firmware</span><span class="d">building, first flash, LoRaWAN registration, radio commands</span></li>
+  <li><span class="n">7</span><span>Troubleshooting</span><span class="d">common situations and what to check</span></li>
+  <li><span class="n">8</span><span>Technical data and licences</span><span class="d"></span></li>
+</ol>
+
+<div class="warn"><b>State of development</b>
+<p>cybersnip is a draft. The board has not been manufactured and the firmware has not run on hardware yet. Server, dashboard and apps have been tried with simulated demo devices only; the path via gateway and radio to a real device is untested. Everything in this manual that concerns real devices describes the intended behaviour. Build and use it at your own risk.</p></div>
+
+<h2><span class="no">Chapter 1</span>About cybersnip</h2>
+<p>cybersnip sits between two RJ45 jacks in a network cable and physically disconnects it on a radio command: an air gap for one network segment. The command arrives over LoRaWAN and therefore does not depend on the network that is being disconnected. During a cyber attack, a server room, the guest Wi-Fi or a whole building can be separated within one heartbeat interval, by hand from a phone or a browser, or by a system that calls the API.</p>
+
+<h3>How the parts work together</h3>
+<div class="chain">
+  <div>Phone app<br>or browser<small>client certificate</small></div><span>›</span>
+  <div>cybersnip server<small>nginx + service</small></div><span>›</span>
+  <div>ChirpStack<small>LoRaWAN server</small></div><span>›</span>
+  <div>Gateway<small>868 MHz</small></div><span>›</span>
+  <div class="dev">cybersnip<small>2 latching relays</small></div>
+</div>
+<ul>
+  <li><strong>The device</strong> is a 65 × 65 mm board with a Seeed Wio-E5 radio module, two latching relays and two AA lithium cells. It reports its state and battery voltage with every heartbeat and receives commands in the answer to it.</li>
+  <li><strong>ChirpStack</strong> is the LoRaWAN network server. It talks to the gateways and keeps the radio keys of the devices.</li>
+  <li><strong>The cybersnip server</strong> is a small service in front of ChirpStack. It serves the dashboard and the API for the apps, knows which device belongs to which level and group, and turns a switch command into LoRaWAN downlinks.</li>
+  <li><strong>Dashboard and apps</strong> show the state and switch. The apps exist for iOS and Android and have the same screens.</li>
+</ul>
+
+<h3>Levels, groups and devices</h3>
+<p>A tenant has up to three <strong>levels</strong>, for example three buildings. Each level has eight <strong>group positions</strong>, for example Reception, Offices or Guest Wi-Fi, and each group holds any number of cybersnips. One switch acts on a whole level, on one group or on a single device.</p>
+
+<h3>Access without user names</h3>
+<p>There are no user names and no passwords. Every browser and every phone identifies itself with a <strong>client certificate</strong>, issued by the server as a password-protected <code>.p12</code> file. The certificate belongs to one tenant and has one of two roles:</p>
+<table>
+  <tr><th>Role</th><th>May</th><th>Typical use</th></tr>
+  <tr><td class="k">admin</td><td>switch, change the setup, issue certificates, upload firmware and start updates</td><td>dashboard of the person responsible</td></tr>
+  <tr><td class="k">operator</td><td>switch and see the state</td><td>phones of the staff on duty</td></tr>
+</table>
+<p>A certificate can be revoked at any time; a lost phone then no longer has access.</p>
+
+<h3>The guarded switch</h3>
+<p>Every switch in the dashboard and the apps sits under a protective cover, so that nothing is switched by accident:</p>
+<ol class="steps">
+  <li>Hold the <strong>lip</strong> at the lower edge of the cover for 1 second. The cover lifts.</li>
+  <li>Hold the <strong>button</strong> for 3 seconds. A ring shows the progress. Letting go earlier sends nothing.</li>
+  <li>The illuminated sign shows the state: <span class="on">LINK</span> in green while the network is connected, <span class="cut">CUT</span> in red once it is disconnected. The cover closes by itself.</li>
+</ol>
+<div class="note"><b>Delay on battery power</b>
+<p>A battery-powered cybersnip listens only right after its own heartbeat. A command therefore takes effect after the next heartbeat, by default within 5 minutes. Until the device confirms, the dashboard marks the command as sent.</p></div>
+
+<h2><span class="no">Chapter 2</span>The device</h2>
+<div class="cols">
+  <figure><img src="../../hardware/cybersnip-3d.png" alt="3D view of the board"><figcaption>Board Rev. 1.0 with the battery pack between the two RJ45 jacks.</figcaption></figure>
+  <figure><img src="../../enclosure/preview.png" alt="Enclosure"><figcaption>Two-part enclosure for 3D printing, 71.8 × 71.8 × 29.3 mm.</figcaption></figure>
+</div>
+
+<h3>Connections and controls</h3>
+<table>
+  <tr><th>Part</th><th>Purpose</th></tr>
+  <tr><td class="k">J1, J2</td><td>RJ45 jacks, shielded. The cable to be disconnected is plugged in on both sides; the direction does not matter.</td></tr>
+  <tr><td class="k">LEDs in the jacks</td><td>Green: connected. Yellow: disconnected. To save energy they light only briefly, not permanently.</td></tr>
+  <tr><td class="k">Reset button</td><td>Restarts the device and runs the self-test. In the enclosure it is reached with a pen through the 3.6 mm hole.</td></tr>
+  <tr><td class="k">J3</td><td>Pin header for the ST-LINK programmer (SWD) and the debug output (UART, 115200 baud).</td></tr>
+  <tr><td class="k">J4</td><td>Battery connector for the holder with two AA cells.</td></tr>
+</table>
+
+<h3>What is disconnected</h3>
+<p>Relay K1 interrupts wire pair 1/2, relay K2 wire pair 3/6. Without these two pairs no Ethernet link is established, neither with 10/100 Mbit/s nor with Gigabit. Pairs 4/5 and 7/8 and the shield are connected through, so a supply over these pairs (PoE mode B) keeps reaching the downstream device. The relays are latching: they keep their position without power.</p>
+
+<h3>Self-test and behaviour after a reset</h3>
+<ul>
+  <li>After the reset button, after inserting the batteries and after flashing, the device tests itself: both LEDs on, both off, relays disconnect (yellow), relays connect (green). The network is interrupted for about 1 second.</li>
+  <li><strong>After every reset the network is connected</strong>, also if it was disconnected before. The only exception is a restart after a crash (watchdog): a disconnected network then stays disconnected.</li>
+  <li>The server recognises a restart by the status message and shows the real state. A segment that should stay disconnected has to be disconnected again.</li>
+  <li>If the radio network fails, the device keeps its last switching state.</li>
+</ul>
+<div class="warn"><b>No feedback from the contacts</b>
+<p>The board cannot measure whether the relay contacts have really opened. The self-test can be heard and seen, but the reported state is the commanded state.</p></div>
+
+<h3>Batteries</h3>
+<p>Two AA lithium cells (1.5 V, for example Energizer Ultimate Lithium) in series. The design and the battery life figures are calculated for lithium cells. Below 2.25 V the relays no longer switch reliably. The battery voltage of every device is shown in the dashboard and the apps.</p>
+<table>
+  <tr><th>Heartbeat interval</th><th>Good reception (SF7)</th><th>Medium (SF9)</th><th>Poor (SF12)</th></tr>
+  <tr><td class="k">5 minutes (default)</td><td>about 9 years</td><td>about 3.7 years</td><td>about 0.6 years</td></tr>
+  <tr><td class="k">15 minutes</td><td>more than 10 years</td><td>about 10 years</td><td>about 1.8 years</td></tr>
+  <tr><td class="k">60 minutes</td><td>more than 10 years</td><td>more than 10 years</td><td>about 6.6 years</td></tr>
+</table>
+<p class="small">Calculated with <code>firmware/tools/battery_life.py</code> from data sheet values, not measured. Figures above 10 years are theoretical: the shelf life of the cells is the limit.</p>
+
+<h3>Installing a device</h3>
+<ol class="steps">
+  <li>Flash the firmware and register the device in ChirpStack (chapter 6). Note its DevEUI.</li>
+  <li>Insert the batteries. The self-test runs; then the device joins the LoRaWAN network.</li>
+  <li>Screw the board into the enclosure: lower part, board, lid, two M2.5 × 10 screws from below.</li>
+  <li>Unplug the cable of the segment at a patch panel or switch, plug it into one jack and connect the other jack with a short patch cable.</li>
+  <li>Place the device in the dashboard: choose its level and group (chapter 4).</li>
+  <li>Test once: disconnect and reconnect from the dashboard and check that the link goes down and comes back.</li>
+</ol>
+<div class="note"><b>Radio reception</b>
+<p>The chip antenna sits at the edge of the board. Do not mount the device inside a closed metal cabinet without checking the reception; the dashboard warns when a device has not reported for more than 15 minutes.</p></div>
+
+<h2><span class="no">Chapter 3</span>Installing the server</h2>
+<p>The cybersnip server runs on a Linux machine together with ChirpStack 4. The installer in the repository sets up the service, its certificate authority and the web server. It does not install ChirpStack itself.</p>
+
+<h3>Requirements</h3>
+<ul>
+  <li>Linux with systemd: Rocky, Alma, RHEL or Fedora (dnf), or Debian or Ubuntu (apt). Python 3.10 or newer.</li>
+  <li>ChirpStack 4 with its MQTT broker on the same machine (gRPC on <code>127.0.0.1:8080</code>, MQTT on <code>127.0.0.1:1883</code>), a ChirpStack tenant with an application named <code>cybersnip</code>, and at least one gateway.</li>
+  <li>A ChirpStack API key: in the ChirpStack web interface under <em>Network Server → API keys</em>.</li>
+  <li>A public DNS name for the server, for example <code>cybersnip.example.com</code>, and port 443 reachable for browsers and phones.</li>
+</ul>
+
+<h3>Installation</h3>
+<pre><span class="c"># get the repository and start the installer as root</span>
+git clone https://github.com/CQ-DJ0SH/cybersnip.git
+cd cybersnip/server
+sudo ./install.sh --host <span class="g">cybersnip.example.com</span> \
+                  --api-key-file <span class="g">chirpstack-key.txt</span> \
+                  --email <span class="g">admin@example.com</span></pre>
+<table>
+  <tr><th>Option</th><th>Meaning</th></tr>
+  <tr><td class="k">--host NAME</td><td>Public DNS name of the server. It is written into every certificate, so that the apps find the server.</td></tr>
+  <tr><td class="k">--api-key-file FILE</td><td>File with the ChirpStack API key. Without the option the installer asks for the key; the input is hidden.</td></tr>
+  <tr><td class="k">--email ADDRESS</td><td>Requests the TLS certificate from Let's Encrypt with certbot. With this option you accept the Let's Encrypt Subscriber Agreement. Port 80 must be reachable for the request.</td></tr>
+  <tr><td class="k">--tls-cert, --tls-key</td><td>Use your own TLS certificate instead of Let's Encrypt.</td></tr>
+  <tr><td class="k">--no-nginx</td><td>Install only the service and set up the web server yourself.</td></tr>
+  <tr><td class="k">--update</td><td>Update an installed server, see below.</td></tr>
+</table>
+<p>The installer creates the user <code>cybersnip</code>, installs the service to <code>/opt/cybersnip</code>, creates the certificate authority for the client certificates, starts the service <code>cybersnipd</code> and sets up nginx so that it demands a client certificate. It does not change the firewall.</p>
+
+<h3>First tenant and first certificate</h3>
+<ol class="steps">
+  <li>Create the tenant. The slug is a short name without spaces:
+<pre>cybersnipctl tenant add <span class="g">hotel</span> "<span class="g">Hotel Example</span>" --chirpstack-tenant "<span class="g">Hotel Example</span>"</pre></li>
+  <li>Issue the first admin certificate:
+<pre>cybersnipctl cert issue <span class="g">hotel</span> "<span class="g">Dashboard admin</span>" --role admin</pre>
+  The <code>.p12</code> file and a file with its password are written to <code>/var/lib/cybersnip/certs</code>, readable by root only.</li>
+  <li>Copy both to your computer, import the <code>.p12</code> file into the browser or the system keychain and open <code>https://cybersnip.example.com</code>. The browser asks which certificate to use.</li>
+  <li>All further certificates are issued in the dashboard (chapter 4).</li>
+</ol>
+
+<h3>Updating</h3>
+<pre>cd cybersnip/server
+sudo ./install.sh --update</pre>
+<p>The installer fetches the newest version with <code>git pull</code>, copies the database to <code>/var/lib/cybersnip/backup</code> (the last five copies are kept), installs the new version and restarts the service. Settings, the certificate authority, issued certificates and the database are kept.</p>
+
+<h3>Where things are</h3>
+<table>
+  <tr><th>Path</th><th>Contents</th></tr>
+  <tr><td class="k">/opt/cybersnip</td><td>Service and its Python environment</td></tr>
+  <tr><td class="k">/etc/cybersnip</td><td>Server address, ChirpStack API key, certificate authority (<code>ca/</code>)</td></tr>
+  <tr><td class="k">/var/lib/cybersnip</td><td>Database <code>cybersnip.db</code>, certificates issued on the command line (<code>certs/</code>), backups</td></tr>
+  <tr><td class="k">/etc/nginx/conf.d/cybersnip.conf</td><td>Web server site</td></tr>
+  <tr><td class="k">journalctl -u cybersnipd</td><td>Log of the service</td></tr>
+</table>
+<div class="warn"><b>Keep safe</b>
+<p>Whoever has the key of the certificate authority in <code>/etc/cybersnip/ca</code> can issue certificates that the server accepts. Back up <code>/etc/cybersnip</code> and <code>/var/lib/cybersnip</code> and keep the copies as carefully as the server itself.</p></div>
+
+<h2><span class="no">Chapter 4</span>The dashboard</h2>
+<figure class="dark"><img src="../../server/screenshots/dashboard.png" alt="Dashboard"><figcaption>The dashboard: one column per level, each with its master switch, warnings, the eight group positions and the cybersnips as tiles.</figcaption></figure>
+
+<h3>What the screen shows</h3>
+<ul>
+  <li><strong>Title bar:</strong> recent commands, settings, light or dark theme, and the name of your certificate with its role. It stays in place while scrolling.</li>
+  <li><strong>Column:</strong> one level. The <strong>master snip</strong> switches all cybersnips of the level. Left and right of it: a green tick when all are online and all connected, otherwise a warning triangle with the number of devices that are offline or disconnected.</li>
+  <li><strong>Group positions:</strong> the eight positions of the level, with number of devices and name. A position with disconnected devices has a red border; unused positions are greyed out.</li>
+  <li><strong>Tiles:</strong> one per cybersnip, with its own switch, name, DevEUI, battery voltage, last contact, firmware version and group.</li>
+</ul>
+
+<h3>Switching</h3>
+<p>Use the master snip for a whole level or the switch on a tile for one device: hold the lip for 1 second, then the button for 3 seconds. Groups are switched in the apps. A command that has been sent but not yet confirmed by the device is marked on the tile; the device confirms with its next heartbeat.</p>
+
+<h3>Setting up levels and groups <span class="small">(admin)</span></h3>
+<ul>
+  <li><strong>Rename a level:</strong> the pencil beside its name.</li>
+  <li><strong>Name a group position:</strong> click the position and enter a name. An empty name frees the position.</li>
+  <li><strong>Add a cybersnip:</strong> the plus button of the level. Choose a device that is already registered in ChirpStack, or register a new one with its DevEUI and AppKey, and choose its group.</li>
+  <li><strong>Move, rename or remove:</strong> the group menu on the tile moves the device; the three dots rename or remove it.</li>
+</ul>
+
+<h3>Warnings</h3>
+<table>
+  <tr><th>Display</th><th>Meaning</th></tr>
+  <tr><td class="k">offline</td><td>No contact for more than 15 minutes. Check batteries and radio reception.</td></tr>
+  <tr><td class="k">disconnected</td><td>The network at this device is disconnected.</td></tr>
+  <tr><td class="k">battery voltage in red</td><td>Below 2.4 V: the cells are nearly empty; replace them.</td></tr>
+</table>
+
+<h3>Recent commands</h3>
+<p>The clock button in the title bar lists the last commands and changes to the setup, with time and the name of the certificate that made them.</p>
+
+<h3>Settings <span class="small">(admin)</span></h3>
+<h4>Firmware</h4>
+<p>Upload a firmware image with its version number and the update key of the devices. A ticked image is offered: the newest one that fits appears as a button <em>Update to FW n</em> on the tiles of the cybersnips it suits. The update runs over LoRaWAN; on battery power it takes hours to days and costs battery charge. The switching state is kept during the update.</p>
+<h4>Certificates</h4>
+<p>Issue a certificate for every phone and every browser: enter a name, for example "Night porter phone", choose the role and set a password of at least 8 characters. The <code>.p12</code> file is downloaded at once. Hand over file and password by separate ways. A certificate can be <strong>revoked</strong> (access ends immediately) and afterwards deleted from the list.</p>
+<h4>Hardware</h4>
+<p>A table with operating system, processor, memory, disk, database size, load average and uptime of the server, and graphs of processor, memory, load, disk and network over the last 24 hours. Move the pointer over a graph to read single values. The figures are kept in memory only and start again when the service is restarted.</p>
+<h4>About</h4>
+<p>The version of the server and links to this manual, the source code on GitHub and the homepage.</p>
+
+<h2><span class="no">Chapter 5</span>The apps</h2>
+<div class="phones">
+  <figure class="dark"><img src="../../app/screenshots/ios.png" alt="iOS app"><figcaption>Control on iOS</figcaption></figure>
+  <figure class="dark"><img src="../../app/screenshots/android.png" alt="Android app"><figcaption>Control on Android</figcaption></figure>
+  <figure class="dark"><img src="../../app/screenshots/android-settings.png" alt="Settings"><figcaption>Settings with the devices of a group</figcaption></figure>
+</div>
+
+<h3>Importing the certificate</h3>
+<ol class="steps">
+  <li>Bring the <code>.p12</code> file onto the phone, for example by AirDrop, a cable or your device management.</li>
+  <li>Open <strong>Settings → Import certificate…</strong>, choose the file and enter its password.</li>
+  <li>The app reads the server address from the certificate and connects. There is no address field, no user name and no password.</li>
+</ol>
+<p>iOS keeps the certificate in the keychain, Android in the private storage of the app with the password protected by the Android Keystore. <em>Remove certificate</em> deletes it from the phone.</p>
+
+<h3>Control</h3>
+<ul>
+  <li>The line under the logo shows the level and how many of its cybersnips are connected or disconnected.</li>
+  <li>The large switch in the middle acts on <strong>all groups</strong> of the level, the eight small switches on one group each. Positions without a group are greyed out.</li>
+  <li>Swipe sideways or use the arrows to change between the levels.</li>
+  <li>Switching works as in the dashboard: lip 1 second, button 3 seconds.</li>
+</ul>
+
+<h3>Single devices</h3>
+<p>In <strong>Settings</strong> the levels and groups are listed as they were set up in the dashboard. A tap on the number of devices of a group opens the list of its cybersnips. Each shows online or offline, DevEUI, battery voltage, last contact and firmware version, and has its own guarded switch. The dot in front of the name is red while the device is on <span class="cut">CUT</span>.</p>
+
+<h3>Firmware update</h3>
+<p>If a newer firmware is offered, it is shown beside the installed version. With an admin certificate, tap <em>update to version n</em> and confirm; the progress is shown in per cent and the update can be aborted. With an operator certificate the app shows only that a version is available.</p>
+
+<h3>Further settings</h3>
+<p>The time after which an opened cover closes by itself (4 to 30 seconds) and haptic feedback. The <strong>Info</strong> tab explains the operation in short and shows the app version.</p>
+
+<h2><span class="no">Chapter 6</span>Firmware</h2>
+<p>The firmware is a PlatformIO project in the folder <code>firmware</code>. The full instructions are in <code>firmware/README.md</code>; this chapter is the short form.</p>
+
+<h3>Building</h3>
+<ol class="steps">
+  <li>Open the folder <code>firmware</code> in VSCodium or VS Code with the extension "PlatformIO IDE".</li>
+  <li>Create the keys of the device: <code>python3 tools/generate_keys.py</code> writes <code>include/secrets.h</code> with a random AppKey and a random update key. Every device needs its own keys. Never publish this file.</li>
+  <li>Build the environment <code>battery</code>.</li>
+</ol>
+
+<h3>First flash with the ST-LINK on J3</h3>
+<pre><span class="c"># once: remove the read protection (erases the factory firmware) and let the watchdog pause during sleep</span>
+STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
+STM32_Programmer_CLI -c port=SWD mode=UR -ob IWDG_STOP=0
+<span class="c"># bootloader first, then the firmware</span>
+pio run -e bootloader -t upload
+pio run -e battery -t upload</pre>
+<p>Turn the read protection back on before use; otherwise the AppKey can be read out via J3.</p>
+
+<h3>Registering the device in LoRaWAN</h3>
+<table>
+  <tr><th>Setting</th><th>Value</th></tr>
+  <tr><td class="k">Activation</td><td>OTAA, LoRaWAN 1.0.4, EU868, class A</td></tr>
+  <tr><td class="k">DevEUI</td><td>taken from the chip; printed by the environment <code>battery_debug</code> on the UART</td></tr>
+  <tr><td class="k">JoinEUI</td><td>0000000000000000</td></tr>
+  <tr><td class="k">AppKey</td><td>from <code>include/secrets.h</code></td></tr>
+  <tr><td class="k">Payload decoder</td><td><code>firmware/tools/decoder.js</code></td></tr>
+</table>
+<p>The device can be registered in ChirpStack directly or in the dashboard with the plus button of a level.</p>
+
+<div class="keep">
+<h3>Radio commands</h3>
+<p>Dashboard and apps send these commands for you. They are listed here for other systems that address the device directly.</p>
+<table>
+  <tr><th>Port</th><th>Direction</th><th>Contents</th></tr>
+  <tr><td class="k">1</td><td>uplink</td><td>Heartbeat, 2 bytes: state, battery voltage</td></tr>
+  <tr><td class="k">2</td><td>uplink</td><td>Status, 7 bytes: additionally firmware version, interval, minutes until the automatic reconnect</td></tr>
+  <tr><td class="k">10</td><td>downlink</td><td><code>01</code> disconnect · <code>02</code> connect · <code>03 hh ll</code> disconnect and reconnect after 1–1440 minutes · <code>04 hh ll</code> heartbeat interval in minutes · <code>05</code> request status</td></tr>
+  <tr><td class="k">11</td><td>both</td><td>Firmware update</td></tr>
+</table>
+</div>
+
+<h3>Update over LoRaWAN</h3>
+<p>The image is sent in fragments, one per uplink of the device, checked with a CRC-32 and an authentication tag made with the update key, and installed by the bootloader. A device accepts only a higher version and only an image built with its own keys. There is no automatic return to the previous firmware: an image that is accepted but does not work has to be replaced with the ST-LINK. The update is not suitable for community networks with a downlink limit.</p>
+
+<h2><span class="no">Chapter 7</span>Troubleshooting</h2>
+<table class="long">
+  <tr><th>Situation</th><th>What to check</th></tr>
+  <tr><td class="k">The browser shows<br>"400 Bad Request – No required SSL certificate was sent"</td><td>No client certificate was presented. Import the <code>.p12</code> file into the browser or the system keychain and choose it when the browser asks.</td></tr>
+  <tr><td class="k">The app refuses a certificate</td><td>Wrong password, or a certificate without a server address (issued before the server address was set). Issue a new one in the dashboard.</td></tr>
+  <tr><td class="k">The app shows<br>"Not connected to the server"</td><td>Is port 443 of the server reachable from the phone's network? Has the certificate been revoked? A firewall on the phone or the computer can also hold the connection back.</td></tr>
+  <tr><td class="k">"this certificate may switch, but not change the setup"</td><td>The action needs an admin certificate; the one in use is an operator certificate.</td></tr>
+  <tr><td class="k">A command stays marked as sent</td><td>On battery power the device confirms with its next heartbeat, by default within 5 minutes. If it stays longer, the device is out of reach.</td></tr>
+  <tr><td class="k">A device is shown offline</td><td>No contact for more than 15 minutes: batteries, radio reception at the place of installation, gateway and its internet connection.</td></tr>
+  <tr><td class="k">After a battery change the network is connected again</td><td>Intended: after every reset the network is connected. Disconnect it again if it should stay disconnected.</td></tr>
+  <tr><td class="k">The service does not start</td><td><code>journalctl -u cybersnipd -n 50</code>. Common causes: no ChirpStack API key in <code>/etc/cybersnip/chirpstack-api-key</code>, ChirpStack not running.</td></tr>
+  <tr><td class="k">An update failed</td><td>The tile shows the reason. Clear the message and start again; the device keeps running its old firmware.</td></tr>
+</table>
+
+<h2><span class="no">Chapter 8</span>Technical data and licences</h2>
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td class="k">Radio</td><td>Seeed Wio-E5 (STM32WLE5JC), LoRaWAN 1.0.4, EU868, chip antenna</td></tr>
+  <tr><td class="k">Switching</td><td>2 latching relays Panasonic TQ2SA-L2-3V for wire pairs 1/2 and 3/6; pairs 4/5, 7/8 and shield connected through</td></tr>
+  <tr><td class="k">Network</td><td>2 × RJ45, shielded, CAT7 cabling</td></tr>
+  <tr><td class="k">Supply</td><td>2 × AA lithium, 3 V; reverse polarity protection, resettable fuse</td></tr>
+  <tr><td class="k">Heartbeat</td><td>5 minutes by default, 1 to 1440 minutes adjustable by radio</td></tr>
+  <tr><td class="k">Board</td><td>65 × 65 mm, 4 layers, Rev. 1.0</td></tr>
+  <tr><td class="k">Enclosure</td><td>71.8 × 71.8 × 29.3 mm, two parts, snap fit and 2 screws M2.5 × 10, for 3D printing</td></tr>
+  <tr><td class="k">Server</td><td>Linux, ChirpStack 4, Python 3.10 or newer, nginx</td></tr>
+  <tr><td class="k">Apps</td><td>iOS 17 or newer; Android 8 or newer</td></tr>
+</table>
+<h3>Licences</h3>
+<ul>
+  <li>Firmware: MIT License</li>
+  <li>Hardware and enclosure: CERN Open Hardware Licence Version 2 – Permissive (CERN-OHL-P-2.0)</li>
+  <li>Server and apps: no licence has been chosen yet</li>
+</ul>
+<p>All files are in the repository <a href="https://github.com/CQ-DJ0SH/cybersnip">github.com/CQ-DJ0SH/cybersnip</a>; the homepage is <a href="https://cybersnip.de/en/">cybersnip.de/en</a>.</p>
+<p class="end">Copyright © 2026 CQ-DJ0SH. The cybersnip name and logo are not covered by the licences above. LoRaWAN® is a mark used under license from the LoRa Alliance®. All other product and company names are trademarks of their respective owners; cybersnip is not affiliated with these companies.</p>
+</body>
+</html>

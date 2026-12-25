@@ -1,0 +1,20 @@
+[Unit]
+Description=cybersnip service (API and dashboard in front of ChirpStack)
+After=network-online.target chirpstack.service mosquitto.service
+Wants=network-online.target
+
+[Service]
+User=cybersnip
+Group=cybersnip
+WorkingDirectory=/opt/cybersnip
+ExecStart=/opt/cybersnip/venv/bin/uvicorn cybersnipd.app:app --host 127.0.0.1 --port 8090 --no-server-header
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/cybersnip
+
+[Install]
+WantedBy=multi-user.target

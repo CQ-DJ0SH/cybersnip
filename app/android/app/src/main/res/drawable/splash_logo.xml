@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Start-up logo: the symbol above the wordmark. Sized to stay inside the circle of 192dp that
+     Android 12 and newer leave visible of the splash icon. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- gives the drawable the full size of the splash icon, so that the logo is not scaled up -->
+    <item android:width="288dp" android:height="288dp" android:gravity="center">
+        <shape android:shape="rectangle"><solid android:color="@android:color/transparent" /></shape>
+    </item>
+    <!-- the system enlarges the icon by about 1.4; the sizes here allow for that -->
+    <item android:drawable="@drawable/symbol" android:gravity="center" android:width="58dp" android:height="58dp" android:bottom="19dp" />
+    <item android:drawable="@drawable/wordmark" android:gravity="center" android:width="80dp" android:height="12.2dp" android:top="60dp" />
+</layer-list>

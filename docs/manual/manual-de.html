@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>cybersnip – Handbuch</title>
+<meta name="author" content="CQ-DJ0SH">
+<link rel="stylesheet" href="manual.css">
+<style>@page { @bottom-left { content: "cybersnip · Handbuch 1.0"; } } @page :first { @bottom-left { content: none; } }</style>
+</head>
+<body>
+<span class="doc-title">Handbuch 1.0</span>
+
+<section class="cover">
+  <img class="symbol" src="../../logo/export/symbol-dark.svg" alt="">
+  <img class="wordmark" src="../../app/Cybersnip/Assets.xcassets/Wordmark.imageset/wordmark.svg" alt="cybersnip">
+  <h1>Handbuch</h1>
+  <div class="sub">Gerät, Server, Dashboard und Apps: den über LoRaWAN® gesteuerten Netzwerktrenner installieren, einrichten und bedienen.</div>
+  <div class="bar"></div>
+  <div class="meta"><span>Handbuch 1.0 · Dezember 2026</span><span>Hardware Rev. 1.0 · Firmware 4 · Apps 1.0</span><span>cybersnip.de</span></div>
+</section>
+
+<h2 class="first"><span class="no">Inhalt</span>Was dieses Handbuch behandelt</h2>
+<ol class="toc">
+  <li><span class="n">1</span><span>Über cybersnip</span><span class="d">Zweck, Zusammenspiel der Teile, Entwicklungsstand</span></li>
+  <li><span class="n">2</span><span>Das Gerät</span><span class="d">Anschlüsse, LEDs, Selbsttest, Batterien, Gehäuse, Einbau</span></li>
+  <li><span class="n">3</span><span>Server installieren</span><span class="d">Installer, erster Mandant, erstes Zertifikat, Updates</span></li>
+  <li><span class="n">4</span><span>Das Dashboard</span><span class="d">Schalten, Ebenen und Gruppen, Geräte, Firmware, Zertifikate</span></li>
+  <li><span class="n">5</span><span>Die Apps</span><span class="d">Zertifikat importieren, Schalten, einzelne Geräte, Firmware-Update</span></li>
+  <li><span class="n">6</span><span>Firmware</span><span class="d">Bauen, erstes Flashen, Anmeldung im LoRaWAN, Funkbefehle</span></li>
+  <li><span class="n">7</span><span>Fehlersuche</span><span class="d">häufige Situationen und was zu prüfen ist</span></li>
+  <li><span class="n">8</span><span>Technische Daten und Lizenzen</span><span class="d"></span></li>
+</ol>
+
+<div class="warn"><b>Entwicklungsstand</b>
+<p>cybersnip ist ein Entwurf. Die Platine ist noch nicht gefertigt, die Firmware lief noch nicht auf Hardware. Server, Dashboard und Apps wurden nur mit simulierten Demo-Geräten erprobt; der Weg über Gateway und Funk zu einem echten Gerät ist ungetestet. Alles, was in diesem Handbuch echte Geräte betrifft, beschreibt das vorgesehene Verhalten. Nachbau und Einsatz auf eigene Verantwortung.</p></div>
+<p class="small">Die Oberflächen von Dashboard und Apps sind englisch. Ihre Beschriftungen werden in diesem Handbuch so genannt, wie sie auf dem Bildschirm stehen.</p>
+
+<h2><span class="no">Kapitel 1</span>Über cybersnip</h2>
+<p>cybersnip sitzt zwischen zwei RJ45-Buchsen in einem Netzwerkkabel und trennt es auf einen Funkbefehl hin physisch: ein Air-Gap für ein Netzwerksegment. Der Befehl kommt über LoRaWAN und hängt damit nicht von dem Netzwerk ab, das getrennt wird. Bei einem Cyberangriff lassen sich ein Serverraum, das Gäste-WLAN oder ein ganzes Gebäude innerhalb eines Heartbeat-Intervalls abtrennen – von Hand per Telefon oder Browser oder durch ein System, das die Schnittstelle aufruft.</p>
+
+<h3>Wie die Teile zusammenarbeiten</h3>
+<div class="chain">
+  <div>Telefon-App<br>oder Browser<small>Client-Zertifikat</small></div><span>›</span>
+  <div>cybersnip-Server<small>nginx + Dienst</small></div><span>›</span>
+  <div>ChirpStack<small>LoRaWAN-Server</small></div><span>›</span>
+  <div>Gateway<small>868 MHz</small></div><span>›</span>
+  <div class="dev">cybersnip<small>2 bistabile Relais</small></div>
+</div>
+<ul>
+  <li><strong>Das Gerät</strong> ist eine Platine von 65 × 65 mm mit einem Funkmodul Seeed Wio-E5, zwei bistabilen Relais und zwei AA-Lithiumzellen. Es meldet mit jedem Heartbeat seinen Zustand und die Batteriespannung und empfängt Befehle in der Antwort darauf.</li>
+  <li><strong>ChirpStack</strong> ist der LoRaWAN-Netzwerkserver. Er spricht mit den Gateways und verwahrt die Funkschlüssel der Geräte.</li>
+  <li><strong>Der cybersnip-Server</strong> ist ein kleiner Dienst vor ChirpStack. Er liefert das Dashboard und die Schnittstelle für die Apps, weiß, welches Gerät zu welcher Ebene und Gruppe gehört, und macht aus einem Schaltbefehl LoRaWAN-Downlinks.</li>
+  <li><strong>Dashboard und Apps</strong> zeigen den Zustand und schalten. Die Apps gibt es für iOS und Android mit denselben Bildschirmen.</li>
+</ul>
+
+<h3>Ebenen, Gruppen und Geräte</h3>
+<p>Ein Mandant hat bis zu drei <strong>Ebenen</strong> (Level), zum Beispiel drei Gebäude. Jede Ebene hat acht <strong>Gruppenplätze</strong>, zum Beispiel Rezeption, Büros oder Gäste-WLAN, und jede Gruppe enthält beliebig viele cybersnips. Ein Schalter wirkt auf eine ganze Ebene, auf eine Gruppe oder auf ein einzelnes Gerät.</p>
+
+<h3>Zugang ohne Benutzernamen</h3>
+<p>Es gibt keine Benutzernamen und keine Passwörter. Jeder Browser und jedes Telefon weist sich mit einem <strong>Client-Zertifikat</strong> aus, das der Server als passwortgeschützte <code>.p12</code>-Datei ausstellt. Das Zertifikat gehört zu einem Mandanten und hat eine von zwei Rollen:</p>
+<table>
+  <tr><th>Rolle</th><th>Darf</th><th>Typischer Einsatz</th></tr>
+  <tr><td class="k">admin</td><td>schalten, die Einrichtung ändern, Zertifikate ausstellen, Firmware hochladen und Updates starten</td><td>Dashboard der verantwortlichen Person</td></tr>
+  <tr><td class="k">operator</td><td>schalten und den Zustand sehen</td><td>Telefone des diensthabenden Personals</td></tr>
+</table>
+<p>Ein Zertifikat lässt sich jederzeit sperren; ein verlorenes Telefon hat dann keinen Zugang mehr.</p>
+
+<h3>Der gesicherte Schalter</h3>
+<p>Jeder Schalter in Dashboard und Apps sitzt unter einer Schutzklappe, damit nichts versehentlich geschaltet wird:</p>
+<ol class="steps">
+  <li>Die <strong>Lasche</strong> am unteren Rand der Klappe 1 Sekunde halten. Die Klappe öffnet sich.</li>
+  <li>Den <strong>Knopf</strong> 3 Sekunden halten. Ein Ring zeigt den Fortschritt. Früheres Loslassen sendet nichts.</li>
+  <li>Das Leuchtschild zeigt den Zustand: <span class="on">LINK</span> in Grün, solange das Netzwerk verbunden ist, <span class="cut">CUT</span> in Rot, sobald es getrennt ist. Die Klappe schließt von selbst.</li>
+</ol>
+<div class="note"><b>Verzögerung im Batteriebetrieb</b>
+<p>Ein batteriebetriebener cybersnip hört nur unmittelbar nach seinem eigenen Heartbeat. Ein Befehl wirkt deshalb erst nach dem nächsten Heartbeat, in der Voreinstellung innerhalb von 5 Minuten. Bis das Gerät bestätigt, kennzeichnet das Dashboard den Befehl als gesendet.</p></div>
+
+<h2><span class="no">Kapitel 2</span>Das Gerät</h2>
+<div class="cols">
+  <figure><img src="../../hardware/cybersnip-3d.png" alt="3D-Ansicht der Platine"><figcaption>Platine Rev. 1.0 mit dem Batteriehalter zwischen den beiden RJ45-Buchsen.</figcaption></figure>
+  <figure><img src="../../enclosure/preview.png" alt="Gehäuse"><figcaption>Zweiteiliges Gehäuse für den 3D-Druck, 71,8 × 71,8 × 29,3 mm.</figcaption></figure>
+</div>
+
+<h3>Anschlüsse und Bedienelemente</h3>
+<table>
+  <tr><th>Teil</th><th>Zweck</th></tr>
+  <tr><td class="k">J1, J2</td><td>RJ45-Buchsen, geschirmt. Das zu trennende Kabel wird auf beiden Seiten eingesteckt; die Richtung spielt keine Rolle.</td></tr>
+  <tr><td class="k">LEDs in den Buchsen</td><td>Grün: verbunden. Gelb: getrennt. Um Energie zu sparen, leuchten sie nur kurz, nicht dauerhaft.</td></tr>
+  <tr><td class="k">Reset-Taster</td><td>Startet das Gerät neu und führt den Selbsttest aus. Im Gehäuse mit einem Stift durch das 3,6-mm-Loch erreichbar.</td></tr>
+  <tr><td class="k">J3</td><td>Stiftleiste für den Programmer ST-LINK (SWD) und die Debug-Ausgabe (UART, 115200 Baud).</td></tr>
+  <tr><td class="k">J4</td><td>Batterieanschluss für den Halter mit zwei AA-Zellen.</td></tr>
+</table>
+
+<h3>Was getrennt wird</h3>
+<p>Relais K1 unterbricht das Adernpaar 1/2, Relais K2 das Adernpaar 3/6. Ohne diese beiden Paare kommt keine Ethernet-Verbindung zustande, weder mit 10/100 Mbit/s noch mit Gigabit. Die Paare 4/5 und 7/8 sowie der Schirm sind durchverbunden; eine Speisung über diese Paare (PoE Mode B) erreicht das nachgeschaltete Gerät also weiterhin. Die Relais sind bistabil: Sie halten ihre Stellung ohne Strom.</p>
+
+<h3>Selbsttest und Verhalten nach einem Reset</h3>
+<ul>
+  <li>Nach dem Reset-Taster, nach dem Einlegen der Batterien und nach dem Flashen testet sich das Gerät selbst: beide LEDs an, beide aus, Relais trennen (gelb), Relais verbinden (grün). Das Netzwerk ist dabei etwa 1 Sekunde unterbrochen.</li>
+  <li><strong>Nach jedem Reset ist das Netzwerk verbunden</strong>, auch wenn es vorher getrennt war. Einzige Ausnahme ist ein Neustart nach einem Absturz (Watchdog): Ein getrenntes Netzwerk bleibt dann getrennt.</li>
+  <li>Der Server erkennt einen Neustart an der Statusmeldung und zeigt den tatsächlichen Zustand. Ein Segment, das getrennt bleiben soll, muss erneut getrennt werden.</li>
+  <li>Fällt das Funknetz aus, behält das Gerät seinen letzten Schaltzustand.</li>
+</ul>
+<div class="warn"><b>Keine Rückmeldung der Kontakte</b>
+<p>Die Platine kann nicht messen, ob die Relaiskontakte wirklich geöffnet haben. Der Selbsttest ist zu hören und zu sehen, der gemeldete Zustand ist aber der befohlene Zustand.</p></div>
+
+<h3>Batterien</h3>
+<p>Zwei AA-Lithiumzellen (1,5 V, zum Beispiel Energizer Ultimate Lithium) in Reihe. Auslegung und Laufzeitangaben sind für Lithiumzellen gerechnet. Unter 2,25 V schalten die Relais nicht mehr zuverlässig. Die Batteriespannung jedes Geräts steht im Dashboard und in den Apps.</p>
+<table>
+  <tr><th>Heartbeat-Intervall</th><th>Guter Empfang (SF7)</th><th>Mittel (SF9)</th><th>Schlecht (SF12)</th></tr>
+  <tr><td class="k">5 Minuten (Voreinstellung)</td><td>etwa 9 Jahre</td><td>etwa 3,7 Jahre</td><td>etwa 0,6 Jahre</td></tr>
+  <tr><td class="k">15 Minuten</td><td>mehr als 10 Jahre</td><td>etwa 10 Jahre</td><td>etwa 1,8 Jahre</td></tr>
+  <tr><td class="k">60 Minuten</td><td>mehr als 10 Jahre</td><td>mehr als 10 Jahre</td><td>etwa 6,6 Jahre</td></tr>
+</table>
+<p class="small">Berechnet mit <code>firmware/tools/battery_life.py</code> aus Datenblattwerten, nicht gemessen. Werte über 10 Jahre sind theoretisch: Die Lagerfähigkeit der Zellen ist die Grenze.</p>
+
+<h3>Ein Gerät einbauen</h3>
+<ol class="steps">
+  <li>Firmware flashen und das Gerät in ChirpStack anmelden (Kapitel 6). Die DevEUI notieren.</li>
+  <li>Batterien einlegen. Der Selbsttest läuft; danach meldet sich das Gerät im LoRaWAN an.</li>
+  <li>Platine in das Gehäuse schrauben: Unterteil, Platine, Deckel, zwei Schrauben M2,5 × 10 von unten.</li>
+  <li>Das Kabel des Segments am Patchfeld oder Switch abziehen, in eine Buchse stecken und die andere Buchse mit einem kurzen Patchkabel verbinden.</li>
+  <li>Das Gerät im Dashboard einordnen: Ebene und Gruppe wählen (Kapitel 4).</li>
+  <li>Einmal testen: im Dashboard trennen und wieder verbinden und prüfen, dass die Verbindung abbricht und zurückkommt.</li>
+</ol>
+<div class="note"><b>Funkempfang</b>
+<p>Die Chip-Antenne sitzt am Rand der Platine. Das Gerät nicht ohne Prüfung des Empfangs in einen geschlossenen Metallschrank einbauen; das Dashboard warnt, wenn sich ein Gerät länger als 15 Minuten nicht gemeldet hat.</p></div>
+
+<h2><span class="no">Kapitel 3</span>Server installieren</h2>
+<p>Der cybersnip-Server läuft auf einem Linux-Rechner zusammen mit ChirpStack 4. Der Installer im Repository richtet den Dienst, seine Zertifizierungsstelle und den Webserver ein. ChirpStack selbst installiert er nicht.</p>
+
+<h3>Voraussetzungen</h3>
+<ul>
+  <li>Linux mit systemd: Rocky, Alma, RHEL oder Fedora (dnf) oder Debian oder Ubuntu (apt). Python 3.10 oder neuer.</li>
+  <li>ChirpStack 4 mit seinem MQTT-Broker auf demselben Rechner (gRPC auf <code>127.0.0.1:8080</code>, MQTT auf <code>127.0.0.1:1883</code>), ein ChirpStack-Mandant mit einer Anwendung namens <code>cybersnip</code> und mindestens ein Gateway.</li>
+  <li>Ein ChirpStack-API-Schlüssel: in der ChirpStack-Weboberfläche unter <em>Network Server → API keys</em>.</li>
+  <li>Ein öffentlicher DNS-Name für den Server, zum Beispiel <code>cybersnip.example.com</code>, und Port 443 für Browser und Telefone erreichbar.</li>
+</ul>
+
+<h3>Installation</h3>
+<pre><span class="c"># Repository holen und den Installer als root starten</span>
+git clone https://github.com/CQ-DJ0SH/cybersnip.git
+cd cybersnip/server
+sudo ./install.sh --host <span class="g">cybersnip.example.com</span> \
+                  --api-key-file <span class="g">chirpstack-key.txt</span> \
+                  --email <span class="g">admin@example.com</span></pre>
+<table>
+  <tr><th>Option</th><th>Bedeutung</th></tr>
+  <tr><td class="k">--host NAME</td><td>Öffentlicher DNS-Name des Servers. Er wird in jedes Zertifikat geschrieben, damit die Apps den Server finden.</td></tr>
+  <tr><td class="k">--api-key-file DATEI</td><td>Datei mit dem ChirpStack-API-Schlüssel. Ohne die Option fragt der Installer nach dem Schlüssel; die Eingabe ist verdeckt.</td></tr>
+  <tr><td class="k">--email ADRESSE</td><td>Fordert das TLS-Zertifikat mit certbot bei Let's Encrypt an. Mit dieser Option stimmen Sie dem Let's Encrypt Subscriber Agreement zu. Für die Anforderung muss Port 80 erreichbar sein.</td></tr>
+  <tr><td class="k">--tls-cert, --tls-key</td><td>Ein eigenes TLS-Zertifikat statt Let's Encrypt verwenden.</td></tr>
+  <tr><td class="k">--no-nginx</td><td>Nur den Dienst installieren und den Webserver selbst einrichten.</td></tr>
+  <tr><td class="k">--update</td><td>Einen installierten Server aktualisieren, siehe unten.</td></tr>
+</table>
+<p>Der Installer legt den Benutzer <code>cybersnip</code> an, installiert den Dienst nach <code>/opt/cybersnip</code>, erzeugt die Zertifizierungsstelle für die Client-Zertifikate, startet den Dienst <code>cybersnipd</code> und richtet nginx so ein, dass es ein Client-Zertifikat verlangt. Die Firewall ändert er nicht.</p>
+
+<h3>Erster Mandant und erstes Zertifikat</h3>
+<ol class="steps">
+  <li>Den Mandanten anlegen. Der Slug ist ein Kurzname ohne Leerzeichen:
+<pre>cybersnipctl tenant add <span class="g">hotel</span> "<span class="g">Hotel Beispiel</span>" --chirpstack-tenant "<span class="g">Hotel Beispiel</span>"</pre></li>
+  <li>Das erste Admin-Zertifikat ausstellen:
+<pre>cybersnipctl cert issue <span class="g">hotel</span> "<span class="g">Dashboard admin</span>" --role admin</pre>
+  Die <code>.p12</code>-Datei und eine Datei mit ihrem Passwort werden nach <code>/var/lib/cybersnip/certs</code> geschrieben, nur für root lesbar.</li>
+  <li>Beide auf den eigenen Rechner kopieren, die <code>.p12</code>-Datei in den Browser oder den Schlüsselbund des Systems importieren und <code>https://cybersnip.example.com</code> öffnen. Der Browser fragt, welches Zertifikat er verwenden soll.</li>
+  <li>Alle weiteren Zertifikate werden im Dashboard ausgestellt (Kapitel 4).</li>
+</ol>
+
+<h3>Aktualisieren</h3>
+<pre>cd cybersnip/server
+sudo ./install.sh --update</pre>
+<p>Der Installer holt mit <code>git pull</code> den neuesten Stand, kopiert die Datenbank nach <code>/var/lib/cybersnip/backup</code> (die letzten fünf Kopien bleiben erhalten), installiert die neue Fassung und startet den Dienst neu. Einstellungen, Zertifizierungsstelle, ausgestellte Zertifikate und Datenbank bleiben erhalten.</p>
+
+<h3>Wo was liegt</h3>
+<table>
+  <tr><th>Pfad</th><th>Inhalt</th></tr>
+  <tr><td class="k">/opt/cybersnip</td><td>Dienst und seine Python-Umgebung</td></tr>
+  <tr><td class="k">/etc/cybersnip</td><td>Serveradresse, ChirpStack-API-Schlüssel, Zertifizierungsstelle (<code>ca/</code>)</td></tr>
+  <tr><td class="k">/var/lib/cybersnip</td><td>Datenbank <code>cybersnip.db</code>, auf der Kommandozeile ausgestellte Zertifikate (<code>certs/</code>), Sicherungen</td></tr>
+  <tr><td class="k">/etc/nginx/conf.d/cybersnip.conf</td><td>Site des Webservers</td></tr>
+  <tr><td class="k">journalctl -u cybersnipd</td><td>Protokoll des Dienstes</td></tr>
+</table>
+<div class="warn"><b>Sicher verwahren</b>
+<p>Wer den Schlüssel der Zertifizierungsstelle in <code>/etc/cybersnip/ca</code> besitzt, kann Zertifikate ausstellen, die der Server annimmt. <code>/etc/cybersnip</code> und <code>/var/lib/cybersnip</code> sichern und die Kopien so sorgfältig verwahren wie den Server selbst.</p></div>
+
+<h2><span class="no">Kapitel 4</span>Das Dashboard</h2>
+<figure class="dark"><img src="../../server/screenshots/dashboard.png" alt="Dashboard"><figcaption>Das Dashboard: eine Spalte je Ebene, jeweils mit Hauptschalter, Warnungen, den acht Gruppenplätzen und den cybersnips als Kacheln.</figcaption></figure>
+
+<h3>Was der Bildschirm zeigt</h3>
+<ul>
+  <li><strong>Titelzeile:</strong> letzte Befehle, Einstellungen, helles oder dunkles Design und der Name des eigenen Zertifikats mit seiner Rolle. Sie bleibt beim Scrollen stehen.</li>
+  <li><strong>Spalte:</strong> eine Ebene. Der <strong>Master snip</strong> schaltet alle cybersnips der Ebene. Links und rechts davon: ein grüner Haken, wenn alle online und alle verbunden sind, sonst ein Warndreieck mit der Zahl der Geräte, die offline oder getrennt sind.</li>
+  <li><strong>Gruppenplätze:</strong> die acht Plätze der Ebene mit Gerätezahl und Name. Ein Platz mit getrennten Geräten ist rot umrandet; unbenutzte Plätze sind ausgegraut.</li>
+  <li><strong>Kacheln:</strong> eine je cybersnip, mit eigenem Schalter, Name, DevEUI, Batteriespannung, letztem Kontakt, Firmware-Version und Gruppe.</li>
+</ul>
+
+<h3>Schalten</h3>
+<p>Der Master snip schaltet eine ganze Ebene, der Schalter auf einer Kachel ein einzelnes Gerät: Lasche 1 Sekunde halten, dann den Knopf 3 Sekunden. Gruppen werden in den Apps geschaltet. Ein Befehl, der gesendet, aber vom Gerät noch nicht bestätigt ist, wird auf der Kachel gekennzeichnet; das Gerät bestätigt mit seinem nächsten Heartbeat.</p>
+
+<h3>Ebenen und Gruppen einrichten <span class="small">(admin)</span></h3>
+<ul>
+  <li><strong>Ebene umbenennen:</strong> der Stift neben ihrem Namen.</li>
+  <li><strong>Gruppenplatz benennen:</strong> den Platz anklicken und einen Namen eingeben. Ein leerer Name gibt den Platz frei.</li>
+  <li><strong>cybersnip hinzufügen:</strong> der Plus-Knopf der Ebene. Ein Gerät wählen, das in ChirpStack schon angemeldet ist, oder ein neues mit DevEUI und AppKey anmelden, und seine Gruppe wählen.</li>
+  <li><strong>Verschieben, umbenennen, entfernen:</strong> Das Gruppenmenü auf der Kachel verschiebt das Gerät; die drei Punkte benennen es um oder entfernen es.</li>
+</ul>
+
+<h3>Warnungen</h3>
+<table>
+  <tr><th>Anzeige</th><th>Bedeutung</th></tr>
+  <tr><td class="k">offline</td><td>Seit mehr als 15 Minuten kein Kontakt. Batterien und Funkempfang prüfen.</td></tr>
+  <tr><td class="k">disconnected</td><td>Das Netzwerk an diesem Gerät ist getrennt.</td></tr>
+  <tr><td class="k">Batteriespannung in Rot</td><td>Unter 2,4 V: Die Zellen sind fast leer; austauschen.</td></tr>
+</table>
+
+<h3>Letzte Befehle</h3>
+<p>Der Uhr-Knopf in der Titelzeile listet die letzten Befehle und Änderungen an der Einrichtung, mit Uhrzeit und dem Namen des Zertifikats, von dem sie stammen.</p>
+
+<h3>Einstellungen <span class="small">(admin)</span></h3>
+<h4>Firmware</h4>
+<p>Ein Firmware-Image mit seiner Versionsnummer und dem Update-Schlüssel der Geräte hochladen. Ein angehaktes Image wird angeboten: Das neueste passende erscheint als Knopf <em>Update to FW n</em> auf den Kacheln der cybersnips, für die es geeignet ist. Das Update läuft über LoRaWAN; im Batteriebetrieb dauert es Stunden bis Tage und kostet Batterieladung. Der Schaltzustand bleibt während des Updates erhalten.</p>
+<h4>Zertifikate</h4>
+<p>Für jedes Telefon und jeden Browser ein Zertifikat ausstellen: einen Namen eingeben, zum Beispiel „Telefon Nachtportier“, die Rolle wählen und ein Passwort mit mindestens 8 Zeichen setzen. Die <code>.p12</code>-Datei wird sofort heruntergeladen. Datei und Passwort auf getrennten Wegen übergeben. Ein Zertifikat lässt sich <strong>sperren</strong> (der Zugang endet sofort) und danach aus der Liste löschen.</p>
+<h4>Hardware</h4>
+<p>Eine Tabelle mit Betriebssystem, Prozessor, Arbeitsspeicher, Festplatte, Datenbankgröße, Last und Laufzeit des Servers sowie Verlaufsgrafiken für Prozessor, Arbeitsspeicher, Last, Festplatte und Netzwerk über die letzten 24 Stunden. Der Mauszeiger über einer Grafik zeigt einzelne Werte. Die Messwerte liegen nur im Arbeitsspeicher und beginnen nach einem Neustart des Dienstes von vorn.</p>
+<h4>About</h4>
+<p>Die Version des Servers und Links zu diesem Handbuch, zum Quellcode auf GitHub und zur Homepage.</p>
+
+<h2><span class="no">Kapitel 5</span>Die Apps</h2>
+<div class="phones">
+  <figure class="dark"><img src="../../app/screenshots/ios.png" alt="iOS-App"><figcaption>Control unter iOS</figcaption></figure>
+  <figure class="dark"><img src="../../app/screenshots/android.png" alt="Android-App"><figcaption>Control unter Android</figcaption></figure>
+  <figure class="dark"><img src="../../app/screenshots/android-settings.png" alt="Settings"><figcaption>Settings mit den Geräten einer Gruppe</figcaption></figure>
+</div>
+
+<h3>Zertifikat importieren</h3>
+<ol class="steps">
+  <li>Die <code>.p12</code>-Datei auf das Telefon bringen, zum Beispiel per AirDrop, Kabel oder Geräteverwaltung.</li>
+  <li><strong>Settings → Import certificate…</strong> öffnen, die Datei wählen und ihr Passwort eingeben.</li>
+  <li>Die App liest die Serveradresse aus dem Zertifikat und verbindet sich. Es gibt kein Adressfeld, keinen Benutzernamen und kein Passwort.</li>
+</ol>
+<p>iOS verwahrt das Zertifikat im Schlüsselbund, Android im privaten Speicher der App, das Passwort geschützt durch den Android Keystore. <em>Remove certificate</em> löscht es vom Telefon.</p>
+
+<h3>Control</h3>
+<ul>
+  <li>Die Zeile unter dem Logo zeigt die Ebene und wie viele ihrer cybersnips verbunden oder getrennt sind.</li>
+  <li>Der große Schalter in der Mitte wirkt auf <strong>alle Gruppen</strong> der Ebene, die acht kleinen Schalter auf je eine Gruppe. Plätze ohne Gruppe sind ausgegraut.</li>
+  <li>Seitlich wischen oder die Pfeile benutzen, um zwischen den Ebenen zu wechseln.</li>
+  <li>Geschaltet wird wie im Dashboard: Lasche 1 Sekunde, Knopf 3 Sekunden.</li>
+</ul>
+
+<h3>Einzelne Geräte</h3>
+<p>Unter <strong>Settings</strong> stehen die Ebenen und Gruppen so, wie sie im Dashboard eingerichtet wurden. Ein Tipp auf die Gerätezahl einer Gruppe öffnet die Liste ihrer cybersnips. Jeder zeigt online oder offline, DevEUI, Batteriespannung, letzten Kontakt und Firmware-Version und hat seinen eigenen gesicherten Schalter. Der Punkt vor dem Namen ist rot, solange das Gerät auf <span class="cut">CUT</span> steht.</p>
+
+<h3>Firmware-Update</h3>
+<p>Wird eine neuere Firmware angeboten, steht sie neben der installierten Version. Mit einem Admin-Zertifikat <em>update to version n</em> antippen und bestätigen; der Fortschritt wird in Prozent angezeigt, und das Update lässt sich abbrechen. Mit einem Operator-Zertifikat zeigt die App nur, dass eine Version verfügbar ist.</p>
+
+<h3>Weitere Einstellungen</h3>
+<p>Die Zeit, nach der eine geöffnete Klappe von selbst schließt (4 bis 30 Sekunden), und die haptische Rückmeldung. Der Reiter <strong>Info</strong> erklärt die Bedienung in Kürze und zeigt die Version der App.</p>
+
+<h2><span class="no">Kapitel 6</span>Firmware</h2>
+<p>Die Firmware ist ein PlatformIO-Projekt im Ordner <code>firmware</code>. Die vollständige Anleitung steht in <code>firmware/README.md</code> (englisch); dieses Kapitel ist die Kurzfassung.</p>
+
+<h3>Bauen</h3>
+<ol class="steps">
+  <li>Den Ordner <code>firmware</code> in VSCodium oder VS Code mit der Erweiterung „PlatformIO IDE“ öffnen.</li>
+  <li>Die Schlüssel des Geräts erzeugen: <code>python3 tools/generate_keys.py</code> schreibt <code>include/secrets.h</code> mit einem zufälligen AppKey und einem zufälligen Update-Schlüssel. Jedes Gerät braucht eigene Schlüssel. Diese Datei nie veröffentlichen.</li>
+  <li>Die Umgebung <code>battery</code> bauen.</li>
+</ol>
+
+<h3>Erstes Flashen mit dem ST-LINK an J3</h3>
+<pre><span class="c"># einmalig: Leseschutz entfernen (löscht die Werksfirmware) und den Watchdog im Schlaf anhalten</span>
+STM32_Programmer_CLI -c port=SWD mode=UR -ob RDP=0xAA
+STM32_Programmer_CLI -c port=SWD mode=UR -ob IWDG_STOP=0
+<span class="c"># zuerst den Bootloader, dann die Firmware</span>
+pio run -e bootloader -t upload
+pio run -e battery -t upload</pre>
+<p>Vor dem Einsatz den Leseschutz wieder einschalten; sonst lässt sich der AppKey über J3 auslesen.</p>
+
+<h3>Das Gerät im LoRaWAN anmelden</h3>
+<table>
+  <tr><th>Einstellung</th><th>Wert</th></tr>
+  <tr><td class="k">Aktivierung</td><td>OTAA, LoRaWAN 1.0.4, EU868, Klasse A</td></tr>
+  <tr><td class="k">DevEUI</td><td>stammt aus dem Chip; die Umgebung <code>battery_debug</code> gibt sie über den UART aus</td></tr>
+  <tr><td class="k">JoinEUI</td><td>0000000000000000</td></tr>
+  <tr><td class="k">AppKey</td><td>aus <code>include/secrets.h</code></td></tr>
+  <tr><td class="k">Payload-Decoder</td><td><code>firmware/tools/decoder.js</code></td></tr>
+</table>
+<p>Das Gerät lässt sich direkt in ChirpStack anmelden oder im Dashboard mit dem Plus-Knopf einer Ebene.</p>
+
+<div class="keep">
+<h3>Funkbefehle</h3>
+<p>Dashboard und Apps senden diese Befehle selbst. Sie stehen hier für andere Systeme, die das Gerät direkt ansprechen.</p>
+<table>
+  <tr><th>Port</th><th>Richtung</th><th>Inhalt</th></tr>
+  <tr><td class="k">1</td><td>Uplink</td><td>Heartbeat, 2 Bytes: Zustand, Batteriespannung</td></tr>
+  <tr><td class="k">2</td><td>Uplink</td><td>Status, 7 Bytes: zusätzlich Firmware-Version, Intervall, Minuten bis zum automatischen Wiederverbinden</td></tr>
+  <tr><td class="k">10</td><td>Downlink</td><td><code>01</code> trennen · <code>02</code> verbinden · <code>03 hh ll</code> trennen und nach 1–1440 Minuten wieder verbinden · <code>04 hh ll</code> Heartbeat-Intervall in Minuten · <code>05</code> Status anfordern</td></tr>
+  <tr><td class="k">11</td><td>beide</td><td>Firmware-Update</td></tr>
+</table>
+</div>
+
+<h3>Update über LoRaWAN</h3>
+<p>Das Image wird in Fragmenten gesendet, eines je Uplink des Geräts, mit einer CRC-32 und einem mit dem Update-Schlüssel erzeugten Authentifizierungs-Tag geprüft und vom Bootloader installiert. Ein Gerät nimmt nur eine höhere Version an und nur ein Image, das mit seinen eigenen Schlüsseln gebaut wurde. Eine automatische Rückkehr zur vorherigen Firmware gibt es nicht: Ein Image, das angenommen wird, aber nicht funktioniert, muss mit dem ST-LINK ersetzt werden. Für Community-Netze mit Downlink-Begrenzung ist das Update nicht geeignet.</p>
+
+<h2><span class="no">Kapitel 7</span>Fehlersuche</h2>
+<table class="long">
+  <tr><th>Situation</th><th>Was zu prüfen ist</th></tr>
+  <tr><td class="k">Der Browser zeigt<br>„400 Bad Request – No required SSL certificate was sent“</td><td>Es wurde kein Client-Zertifikat vorgelegt. Die <code>.p12</code>-Datei in den Browser oder den Schlüsselbund des Systems importieren und auswählen, wenn der Browser fragt.</td></tr>
+  <tr><td class="k">Die App lehnt ein Zertifikat ab</td><td>Falsches Passwort oder ein Zertifikat ohne Serveradresse (ausgestellt, bevor die Serveradresse gesetzt war). Im Dashboard ein neues ausstellen.</td></tr>
+  <tr><td class="k">Die App zeigt<br>„Not connected to the server“</td><td>Ist Port 443 des Servers aus dem Netz des Telefons erreichbar? Wurde das Zertifikat gesperrt? Auch eine Firewall auf dem Telefon oder Rechner kann die Verbindung zurückhalten.</td></tr>
+  <tr><td class="k">„this certificate may switch, but not change the setup“</td><td>Die Aktion braucht ein Admin-Zertifikat; das verwendete ist ein Operator-Zertifikat.</td></tr>
+  <tr><td class="k">Ein Befehl bleibt als gesendet markiert</td><td>Im Batteriebetrieb bestätigt das Gerät mit seinem nächsten Heartbeat, in der Voreinstellung innerhalb von 5 Minuten. Dauert es länger, ist das Gerät nicht erreichbar.</td></tr>
+  <tr><td class="k">Ein Gerät wird offline angezeigt</td><td>Seit mehr als 15 Minuten kein Kontakt: Batterien, Funkempfang am Einbauort, Gateway und dessen Internetverbindung prüfen.</td></tr>
+  <tr><td class="k">Nach einem Batteriewechsel ist das Netzwerk wieder verbunden</td><td>Gewollt: Nach jedem Reset ist das Netzwerk verbunden. Erneut trennen, wenn es getrennt bleiben soll.</td></tr>
+  <tr><td class="k">Der Dienst startet nicht</td><td><code>journalctl -u cybersnipd -n 50</code>. Häufige Ursachen: kein ChirpStack-API-Schlüssel in <code>/etc/cybersnip/chirpstack-api-key</code>, ChirpStack läuft nicht.</td></tr>
+  <tr><td class="k">Ein Update ist fehlgeschlagen</td><td>Die Kachel zeigt den Grund. Die Meldung löschen und neu starten; das Gerät läuft mit seiner alten Firmware weiter.</td></tr>
+</table>
+
+<h2><span class="no">Kapitel 8</span>Technische Daten und Lizenzen</h2>
+<table>
+  <tr><th>Eigenschaft</th><th>Wert</th></tr>
+  <tr><td class="k">Funk</td><td>Seeed Wio-E5 (STM32WLE5JC), LoRaWAN 1.0.4, EU868, Chip-Antenne</td></tr>
+  <tr><td class="k">Schalten</td><td>2 bistabile Relais Panasonic TQ2SA-L2-3V für die Adernpaare 1/2 und 3/6; Paare 4/5, 7/8 und Schirm durchverbunden</td></tr>
+  <tr><td class="k">Netzwerk</td><td>2 × RJ45, geschirmt, CAT7-Verkabelung</td></tr>
+  <tr><td class="k">Versorgung</td><td>2 × AA Lithium, 3 V; Verpolschutz, rückstellbare Sicherung</td></tr>
+  <tr><td class="k">Heartbeat</td><td>5 Minuten in der Voreinstellung, per Funk von 1 bis 1440 Minuten einstellbar</td></tr>
+  <tr><td class="k">Platine</td><td>65 × 65 mm, 4 Lagen, Rev. 1.0</td></tr>
+  <tr><td class="k">Gehäuse</td><td>71,8 × 71,8 × 29,3 mm, zweiteilig, Schnappverschluss und 2 Schrauben M2,5 × 10, für den 3D-Druck</td></tr>
+  <tr><td class="k">Server</td><td>Linux, ChirpStack 4, Python 3.10 oder neuer, nginx</td></tr>
+  <tr><td class="k">Apps</td><td>iOS 17 oder neuer; Android 8 oder neuer</td></tr>
+</table>
+<h3>Lizenzen</h3>
+<ul>
+  <li>Firmware: MIT License</li>
+  <li>Hardware und Gehäuse: CERN Open Hardware Licence Version 2 – Permissive (CERN-OHL-P-2.0)</li>
+  <li>Server und Apps: Es wurde noch keine Lizenz gewählt</li>
+</ul>
+<p>Alle Dateien liegen im Repository <a href="https://github.com/CQ-DJ0SH/cybersnip">github.com/CQ-DJ0SH/cybersnip</a>; die Homepage ist <a href="https://cybersnip.de">cybersnip.de</a>.</p>
+<p class="end">Copyright © 2026 CQ-DJ0SH. Name und Logo von cybersnip sind von den genannten Lizenzen nicht erfasst. LoRaWAN® ist eine Marke, die unter Lizenz der LoRa Alliance® verwendet wird. Alle anderen Produkt- und Firmennamen sind Marken ihrer jeweiligen Inhaber; cybersnip steht mit diesen Unternehmen in keiner Verbindung.</p>
+</body>
+</html>
