@@ -19,7 +19,7 @@ Compose ([android](android)). They talk to the [cybersnip server](../server).
   Letting go earlier sends nothing. The sign of a switch shows LINK in green while connected and CUT in red once disconnected.
 - **Single cybersnips:** in Settings a tap on the number of devices of a group lists them with DevEUI,
   battery voltage, last contact and firmware version. Each has the same guarded switch and can be switched alone.
-- **Firmware update:** a newer firmware version on offer is shown beside the installed one. With an admin
+- **Firmware update:** the installed firmware stands beside the battery voltage (FW n); a newer version on offer is shown in a line below. With an admin
   certificate a tap starts the update over LoRaWAN; the progress is shown and the update can be aborted.
   Other certificates only see the state.
 - The state is read from the server every 5 seconds while the app is in front.

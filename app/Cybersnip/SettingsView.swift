@@ -109,34 +109,48 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 // the dot follows the switch: red while the cybersnip has cut its network
                 Circle().fill(device.disconnected ? Theme.cut : colour).frame(width: 8, height: 8)
-                Text(device.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(device.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                Text(device.offline ? "offline" : "online")
-                    .font(.caption).foregroundStyle(device.offline ? Theme.mute : colour)
+                statusSign(offline: device.offline)
             }
             Text("DevEUI: \(device.devEui.uppercased())")
                 .font(.caption.monospaced()).foregroundStyle(Theme.mute)
             // a battery symbol instead of the word
-            (Text(Image(systemName: "battery.100percent")) + Text(" \(device.batteryV.map { String(format: "%.2f V", $0) } ?? "–") · last contact: \(Self.ago(device.lastSeen))"))
-                .font(.caption).foregroundStyle(Theme.mute)
+            (Text(Image(systemName: "battery.100percent")) + Text(" \(device.batteryV.map { String(format: "%.2f V", $0) } ?? "–") · FW \(device.firmware.map(String.init) ?? "–") · last contact: \(Self.ago(device.lastSeen))"))
+                .font(.caption).foregroundStyle(Theme.mute).lineLimit(1).minimumScaleFactor(0.8)
                 .accessibilityLabel("Battery \(device.batteryV.map { String(format: "%.2f volts", $0) } ?? "unknown"), last contact \(Self.ago(device.lastSeen)), firmware version \(device.firmware.map(String.init) ?? "unknown")")
-            HStack(spacing: 0) {
-                Text("Firmware version: \(device.firmware.map(String.init) ?? "–")").foregroundStyle(Theme.mute)
-                // a newer version on offer stands beside the installed one
-                if let offer = device.update.available, device.update.state == nil {
-                    Text(" · ").foregroundStyle(Theme.mute)
+            // a newer version on offer gets a line of its own under the installed one
+            if let offer = device.update.available, device.update.state == nil {
+                Group {
                     if fleet.admin {
-                        Button("update to version \(offer)") { updating = device }
+                        Button("update to FW \(offer)") { updating = device }
                             .fontWeight(.semibold).buttonStyle(.borderless)
                     } else {
-                        Text("version \(offer) available").foregroundStyle(Theme.live)
+                        Text("FW \(offer) available").foregroundStyle(Theme.live)
                     }
                 }
+                .font(.caption).lineLimit(1)
             }
-            .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             updateLine(device)
         }
+        .padding(.bottom, 8)   // the switch has room for its lip below: keeps the text level with the plate
         }
+    }
+
+    /// Radio contact as a small illuminated sign, like the LINK/CUT sign on the switch:
+    /// ONLINE glows green, OFFLINE stays dark.
+    private func statusSign(offline: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 3)
+        return Text(offline ? "OFFLINE" : "ONLINE")
+        .font(Theme.display(7.5))
+        .foregroundStyle(offline ? Theme.cable : Theme.live)
+        .shadow(color: offline ? .clear : Theme.live.opacity(0.6), radius: 1)
+        .fixedSize()
+        .padding(.horizontal, 5)
+        .padding(.vertical, 3)
+        .background(shape.fill(Color(white: 0.03)).overlay(shape.fill(Theme.live.opacity(offline ? 0 : 0.08))))
+        .overlay(shape.strokeBorder(Color(white: 0.32), lineWidth: 0.7))
+        .accessibilityLabel(offline ? "offline" : "online")
     }
 
     /// Firmware update of one cybersnip: a button while a newer image is offered, the progress while
@@ -155,9 +169,9 @@ struct SettingsView: View {
         } else if let state = u.state {
             let target = u.target.map(String.init) ?? "–"
             HStack {
-                Text(state == "ready" ? "Update to version \(target): restarting"
-                     : state == "requested" ? "Update to version \(target): waiting"
-                     : "Update to version \(target): \(u.progress ?? 0) %")
+                Text(state == "ready" ? "Update to FW \(target): restarting"
+                     : state == "requested" ? "Update to FW \(target): waiting"
+                     : "Update to FW \(target): \(u.progress ?? 0) %")
                     .font(.caption).foregroundStyle(Theme.live)
                 Spacer()
                 if fleet.admin {

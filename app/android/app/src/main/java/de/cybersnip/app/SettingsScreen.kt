@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -229,7 +230,7 @@ private fun DeviceRow(fleet: Fleet, device: SnipDevice) {
             Text(device.name, color = Style.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                  modifier = Modifier.padding(start = 8.dp).weight(1f), maxLines = 1)
             // radio contact of the cybersnip itself; whether it has cut its network is shown by the switch
-            Text(if (device.offline) "offline" else "online", color = if (device.offline) Style.Mute else Style.Live, fontSize = 12.sp)
+            StatusSign(device.offline)
         }
         Text("DevEUI: ${device.devEui.uppercase()}", color = Style.Mute, fontSize = 12.sp,
              fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
@@ -239,22 +240,18 @@ private fun DeviceRow(fleet: Fleet, device: SnipDevice) {
                 androidx.compose.ui.res.painterResource(R.drawable.ic_battery), contentDescription = "Battery",
                 tint = Style.Mute, modifier = Modifier.size(15.dp),
             )
-            Text(" ${device.batteryV?.let { String.format(java.util.Locale.US, "%.2f V", it) } ?: "–"} · last contact: ${ago(device.lastSeen)}",
+            Text(" ${device.batteryV?.let { String.format(java.util.Locale.US, "%.2f V", it) } ?: "–"} · FW ${device.firmware ?: "–"} · last contact: ${ago(device.lastSeen)}",
                  color = Style.Mute, fontSize = 12.sp)
         }
         var ask by remember(device.devEui) { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Firmware version: ${device.firmware ?: "–"}", color = Style.Mute, fontSize = 12.sp)
-            // a newer version on offer stands beside the installed one
-            val offer = device.update.available
-            if (offer != null && device.update.state == null) {
-                Text(" · ", color = Style.Mute, fontSize = 12.sp)
-                if (fleet.admin) {
-                    Text("update to version $offer", color = Style.Live, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                         maxLines = 1, modifier = Modifier.clickable { ask = true })
-                } else {
-                    Text("version $offer available", color = Style.Live, fontSize = 12.sp, maxLines = 1)
-                }
+        // a newer version on offer gets a line of its own under the installed one
+        val offer = device.update.available
+        if (offer != null && device.update.state == null) {
+            if (fleet.admin) {
+                Text("update to FW $offer", color = Style.Live, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                     maxLines = 1, modifier = Modifier.clickable { ask = true })
+            } else {
+                Text("FW $offer available", color = Style.Live, fontSize = 12.sp, maxLines = 1)
             }
         }
         UpdateLine(fleet, device, ask) { ask = it }
@@ -267,6 +264,30 @@ private fun DeviceRow(fleet: Fleet, device: SnipDevice) {
  * Firmware update of one cybersnip: the progress while an image is transferred, or why it failed,
  * and the question before one is started. Starting and aborting need an admin certificate; others only see the state.
  */
+/**
+ * Radio contact as a small illuminated sign, like the LINK/CUT sign on the switch:
+ * ONLINE glows green, OFFLINE stays dark.
+ */
+@Composable
+private fun StatusSign(offline: Boolean) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
+    val colour = if (offline) Style.Cable else Style.Live
+    val style = androidx.compose.ui.text.TextStyle(
+        fontFamily = Style.Display, fontSize = 8.sp, lineHeight = 10.sp, color = colour,
+        shadow = if (offline) null else androidx.compose.ui.graphics.Shadow(Style.Live.copy(alpha = 0.6f), blurRadius = 3f),
+    )
+    Box(
+        Modifier
+            .background(androidx.compose.ui.graphics.Color(0xFF080808), shape)
+            .background(if (offline) androidx.compose.ui.graphics.Color.Transparent else Style.Live.copy(alpha = 0.08f), shape)
+            .border(0.7.dp, androidx.compose.ui.graphics.Color(0xFF525252), shape)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (offline) "OFFLINE" else "ONLINE", style = style)
+    }
+}
+
 @Composable
 private fun UpdateLine(fleet: Fleet, device: SnipDevice, ask: Boolean, setAsk: (Boolean) -> Unit) {
     val u = device.update
@@ -278,9 +299,9 @@ private fun UpdateLine(fleet: Fleet, device: SnipDevice, ask: Boolean, setAsk: (
         u.state != null -> Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (u.state) {
-                    "ready" -> "Update to version ${u.target ?: "–"}: restarting"
-                    "requested" -> "Update to version ${u.target ?: "–"}: waiting"
-                    else -> "Update to version ${u.target ?: "–"}: ${u.progress ?: 0} %"
+                    "ready" -> "Update to FW ${u.target ?: "–"}: restarting"
+                    "requested" -> "Update to FW ${u.target ?: "–"}: waiting"
+                    else -> "Update to FW ${u.target ?: "–"}: ${u.progress ?: 0} %"
                 },
                 color = Style.Live, fontSize = 12.sp, modifier = Modifier.weight(1f),
             )
