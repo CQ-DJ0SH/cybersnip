@@ -8,7 +8,9 @@ Status: compiles, logic tested, **not yet run on real hardware**.
 1. Open the `firmware` folder in VSCodium (extension "PlatformIO IDE").
 2. Run `python3 tools/generate_keys.py` to create `include/secrets.h` with a random AppKey and a random update key.
    Existing keys are not overwritten; a file from an earlier version only gets the update key added.
-   Every device needs its own keys. Never publish this file.
+   A single device uses the AppKey from this file. Devices from series production get their own AppKey in a flash
+   page outside the firmware (see [Series production](#series-production)); the update key is the same for a series.
+   Never publish this file.
 3. During the first build, PlatformIO downloads the compiler and libraries (about 2 GB).
 
 | Environment | Purpose |
@@ -38,9 +40,75 @@ The firmware no longer starts at the beginning of the flash (layout in `include/
 the bootloader. A device flashed with an earlier version needs both steps again.
 Turn the read protection back on before use; otherwise the AppKey can be read out via J3.
 
+## Series production
+
+`tools/series_flash.py` programs many boards one after the other with one firmware image. It drives
+`STM32_Programmer_CLI` (STM32CubeProgrammer 2.13 or newer) and was written for the STLINK-V3PWR, which can also supply the board.
+Status: the sequence is tested on the computer against stand-ins for the programmer and for the power port of the
+probe, **not yet with a probe and a board**. Program the first boards one at a time and check them before running a series.
+
+    python3 tools/series_flash.py check
+    python3 tools/series_flash.py run --power
+
+Wiring of the STLINK-V3PWR (from the ST manuals UM3097 and UM3291, not yet tried here):
+
+- SWDIO, SWCLK, GND and **NRST**: the tool connects under reset, which needs the reset line.
+- **T_VCC** of the debug connector to the supply of the board. It is an input; without it the probe finds no chip.
+- With `--power`: output OUT to the supply of the board. The output is off after the probe is plugged in; the tool
+  sets the voltage and switches it through the second serial port of the probe.
+- The USB port has to deliver at least 1.5 A (USB LED of the probe green, not orange), otherwise the output stays off.
+- OUT delivers 500 mA and switches off above 550 mA for more than 1 ms; it then needs to be unplugged. Whether the relay
+  pulses of the board stay below that has not been measured.
+
+For every board the tool removes the read protection of the factory module (this erases the factory firmware), reads
+the unique number of the chip (the DevEUI), creates an AppKey, sets `IWDG_STOP=0`, writes bootloader, firmware and
+identity page in one pass with verification, turns the read protection on and restarts the device. It then asks whether
+the self-test was seen.
+
+In a terminal, `run` opens a full-screen display (curses), first with the settings: number of boards in the series,
+number of the first board, firmware build, JoinEUI, AppKey (random for each board, or one fixed key), update key,
+supply and voltage, read protection, self-test question. Arrow keys select, Enter edits, S starts, Q quits.
+The options below preset these fields. A changed update key is written to `include/secrets.h` (the file before the
+change is kept in `production/`) and the firmware is rebuilt with it; boards made with another update key reject
+updates signed with the new one.
+
+During the series the display shows the progress, the steps of the board in work, its number, DevEUI and AppKey, a
+green PASS or red FAILED bar and the last boards. Enter continues, N marks a self-test that was not seen, Q quits,
+Ctrl-C stops after the board in work. The window needs at least 78 x 22 characters. The keys are visible on this
+screen: mind who can see it.
+
+| Option | Meaning |
+|---|---|
+| `--power` | the probe supplies the board and switches it on and off; without it, supply the board yourself |
+| `--volt`, `--power-port` | supply voltage from the probe (1.6 to 3.6 V, default 3.3) and the serial port of its power interface (default: found by itself) |
+| `--app-key` | the same AppKey for all boards instead of a random one for each |
+| `--variant universal` | flash the build for the universal board |
+| `--build` | build bootloader and firmware first |
+| `--join-eui` | JoinEUI written to the devices (default 0) |
+| `--count n` | stop after n boards |
+| `--target n` | number of boards in the series (default 150); the run ends when that many are finished |
+| `--plain` | line-by-line output without the settings screen (also used on Windows, where Python has no curses; `--power` then needs the package `pyserial`) |
+| `--no-lock` | leave the read protection off (only for tests) |
+| `--no-confirm` | do not ask for the self-test |
+| `--probe`, `--freq`, `--mode` | serial number of the probe, SWD clock in kHz, connection mode (default: under reset) |
+
+The identity page (2 KB at `0x08021000`, format in `lib/identity/identity.h`) holds DevEUI, JoinEUI and AppKey. It lies
+behind the firmware and is not touched by an update over LoRaWAN. A device without it uses the values from `secrets.h`.
+
+The device list `production/devices.csv` records number, DevEUI, AppKey, firmware and result of every board. It is
+written before the key goes into a chip, is readable only by its owner and is not part of the repository.
+**Keep it secret and back it up:** it is the only copy of the AppKeys. A board that is programmed again keeps its number
+and its AppKey. `python3 tools/series_flash.py list` shows the list without keys.
+
+    python3 tools/series_flash.py register --url https://<server> --p12 <admin certificate>.p12 --level 1
+
+enters the finished devices on the cybersnip server, which creates them in ChirpStack with their AppKey. They are added
+to the given level without a group and named `cybersnip <number>`. The password of the certificate is asked for
+(needs the Python package `cryptography`). This path has only been tried against a stand-in for the server.
+
 ## LoRaWAN server
 
-OTAA, LoRaWAN 1.0.4, EU868. DevEUI: taken from the chip, printed by `battery_debug`. JoinEUI: 0.
+OTAA, LoRaWAN 1.0.4, EU868. DevEUI: taken from the chip, printed by `battery_debug` and listed by the series tool. JoinEUI: 0.
 Class A; Class C for the PoE assembly. Decoder for ChirpStack and The Things Stack: `tools/decoder.js`.
 
 | Port | Direction | Contents |
@@ -112,9 +180,10 @@ uplink (for other servers), `chirpstack` runs the whole transfer over the MQTT i
 Limits:
 
 - The device accepts only a higher version than the running one and only its own variant (`battery` or `universal`).
-- The image contains the keys from `secrets.h`. Build it with the `secrets.h` of the device it is meant for; the tag is
-  made with the same file, so a device rejects an image built for another one. With an all-zero update key, updates
-  over LoRaWAN are switched off.
+- The tag is made with the update key from `secrets.h`; a device rejects an image made with another key. Devices from
+  series production share the update key of their series, and their AppKey is not part of the image, so one image
+  serves the whole series. A single device without identity page takes its AppKey from the image: build that image
+  with the `secrets.h` of the device. With an all-zero update key, updates over LoRaWAN are switched off.
 - There is no automatic return to the previous firmware. An image that is accepted but does not work has to be
   replaced with the ST-LINK.
 - Size: at most 116 KB. One fragment per uplink: about 1650 fragments of 48 bytes for the current firmware, or about
@@ -142,6 +211,7 @@ Limits:
 3. Join, downlink in both receive windows, timing accuracy after deep sleep
 4. Relays and LEDs in the self-test, also at 2.4 V
 5. Bootloader: start of the firmware, reset flags and start reason; update over LoRaWAN including a power failure while copying
+6. Series tool with the STLINK-V3PWR: supply from the probe, removing and setting the read protection, restart, join with the key from the identity page
 
 ## License
 

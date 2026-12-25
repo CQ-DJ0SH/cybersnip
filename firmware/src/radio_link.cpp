@@ -2,6 +2,8 @@
 #include <RadioLib.h>
 #include "pins.h"
 #include "deep_sleep.h"
+#include "identity.h"
+#include "layout.h"
 #include "storage.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -67,16 +69,25 @@ bool begin() {
   if (s != RADIOLIB_ERR_NONE) return false;
   srand((unsigned)radio.random(0x7FFFFFFF));
 
-  const uint64_t eui = DEV_EUI ? DEV_EUI : chipEui();
+  // Devices from series production carry their keys in the identity page; without it the
+  // values compiled in from secrets.h apply (single devices, development).
+  static identity::Identity id;
+  const bool own = identity::read((const uint8_t *)IDENTITY_ADDRESS, id);
+  if (!own) {
+    id.devEui = DEV_EUI;
+    id.joinEui = JOIN_EUI;
+    memcpy(id.appKey, APP_KEY, sizeof id.appKey);
+  }
+  const uint64_t eui = id.devEui ? id.devEui : chipEui();
 #ifdef CS_DEBUG
-  Serial.printf("DevEUI %08lX%08lX\n", (uint32_t)(eui >> 32), (uint32_t)eui);
+  Serial.printf("DevEUI %08lX%08lX (%s)\n", (uint32_t)(eui >> 32), (uint32_t)eui, own ? "identity page" : "secrets.h");
 #endif
   // RAM is retained during sleep, so the session is not written to flash.
   // Flash only holds what LoRaWAN 1.0.4 requires to survive a restart.
   node.setCallbackRestorePersistence(storage::readLorawan);
   node.setCallbackStorePersistence(storage::writeLorawan);
   node.setSleepFunction([](RadioLibTime_t ms) { deep_sleep::sleepFor(ms, !radio.asleep); });
-  s = node.beginOTAA(JOIN_EUI, eui, nullptr, APP_KEY);
+  s = node.beginOTAA(id.joinEui, eui, nullptr, id.appKey);
   if (s != RADIOLIB_ERR_NONE) return false;
   node.loadBuffers();                  // empty on first start
   node.setADR(true);                   // the network selects the most economical data rate

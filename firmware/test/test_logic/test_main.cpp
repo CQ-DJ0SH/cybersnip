@@ -1,6 +1,7 @@
 #include <initializer_list>
 #include <string.h>
 #include <unity.h>
+#include "identity.h"
 #include "protocol.h"
 #include "ring_log.h"
 using namespace protocol;
@@ -293,10 +294,27 @@ void test_ota_limits() {
   }
 }
 
+void test_identity() {
+  // Record as written by tools/series_flash.py (DevEUI 0080E11500ABCDEF, JoinEUI 1, AppKey 10..1F)
+  uint8_t page[identity::LENGTH] = {0x43, 0x53, 0x49, 0x44, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0xe1, 0x15, 0x00, 0xab, 0xcd, 0xef, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x68, 0xc8, 0x1e, 0x7f, 0x00, 0x00, 0x00, 0x00};
+  identity::Identity id;
+  TEST_ASSERT_TRUE(identity::read(page, id));
+  TEST_ASSERT_EQUAL_HEX64(0x0080E11500ABCDEFULL, id.devEui);
+  TEST_ASSERT_EQUAL_HEX64(1, id.joinEui);
+  for (int i = 0; i < 16; i++) TEST_ASSERT_EQUAL_HEX8(0x10 + i, id.appKey[i]);
+  page[30] ^= 1;                                  // one bit of the key damaged
+  TEST_ASSERT_FALSE(identity::read(page, id));
+  page[30] ^= 1; page[4] = 2;                     // unknown format
+  TEST_ASSERT_FALSE(identity::read(page, id));
+  uint8_t empty[identity::LENGTH]; memset(empty, 0xFF, sizeof empty);   // erased flash
+  TEST_ASSERT_FALSE(identity::read(empty, id));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_commands); RUN_TEST(test_commands_invalid); RUN_TEST(test_status);
   RUN_TEST(test_start_state); RUN_TEST(test_timing); RUN_TEST(test_storage); RUN_TEST(test_storage_power_failure);
   RUN_TEST(test_ota_hash); RUN_TEST(test_ota_transfer); RUN_TEST(test_ota_refused); RUN_TEST(test_ota_limits);
+  RUN_TEST(test_identity);
   return UNITY_END();
 }
