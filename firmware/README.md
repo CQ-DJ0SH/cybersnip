@@ -68,6 +68,9 @@ the self-test was seen.
 In a terminal, `run` opens a full-screen display (curses), first with the settings: number of boards in the series,
 number of the first board, firmware build, JoinEUI, AppKey (random for each board, or one fixed key), update key,
 supply and voltage, read protection, self-test question. Arrow keys select, Enter edits, S starts, Q quits.
+Below the fields the screen shows whether the ST-LINK and, with the supply from the probe, its power port were found
+(green or red); R looks again. During the series a line under the title shows the serial number and firmware of the
+probe, the state of its output, the board voltage it measured and what it is doing.
 The options below preset these fields. A changed update key is written to `include/secrets.h` (the file before the
 change is kept in `production/`) and the firmware is rebuilt with it; boards made with another update key reject
 updates signed with the new one.

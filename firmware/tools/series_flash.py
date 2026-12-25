@@ -199,9 +199,10 @@ class Supply:
     probe is plugged in. Uses pyserial if it is installed, otherwise the serial port directly
     (macOS and Linux)."""
 
-    def __init__(self, port: str | None, millivolt: int):
+    def __init__(self, port: str | None, millivolt: int | None = None):
         import glob
         self.fd = self.serial = None
+        self.on, self.millivolt = False, millivolt
         candidates = [port] if port else sorted(glob.glob("/dev/cu.usbmodem*") + glob.glob("/dev/ttyACM*"))
         if not port:
             try:
@@ -221,8 +222,9 @@ class Supply:
         else:
             raise Failed("No STLINK-V3PWR power port found" + (f" at {port}" if port else "") +
                          ". Give it with --power-port, or supply the board yourself (without --power).")
-        self.command(f"volt vout {millivolt}m")
-        time.sleep(1.5)                     # the probe calibrates itself after a change of the voltage
+        if millivolt:
+            self.command(f"volt vout {millivolt}m")
+            time.sleep(1.5)                 # the probe calibrates itself after a change of the voltage
 
     def _open(self, port: str):
         try:
@@ -268,12 +270,16 @@ class Supply:
 
     def switch(self, on: bool):
         self.command("pwr vout " + ("on" if on else "off"))
+        self.on = on
 
 
 class Programmer:
     def __init__(self, cli: str, probe: str | None, freq: int | None, mode: str):
         self.cli = cli
         self.supply = None
+        self.probe = None          # (serial number, firmware) of the ST-LINK, None = not found
+        self.board_volt = None     # supply of the board as the probe measured it at the last connection
+        self.last = ""             # what the programmer did last
         self.connect = ["-c", "port=SWD", f"mode={mode}"] + ([f"sn={probe}"] if probe else []) + ([f"freq={freq}"] if freq else [])
 
     def raw(self, *command: str, timeout: int = 120) -> tuple[int, str]:
@@ -284,11 +290,39 @@ class Programmer:
             return 1, "no answer from the programmer"
         out = re.sub(r"\x1b\[[0-9;]*m", "", p.stdout + p.stderr)
         note(f"{' '.join(command)} -> {p.returncode}\n{out.strip()}")
+        volt = re.search(r"Voltage\s*:\s*([0-9.]+)\s*V", out)
+        if volt:
+            self.board_volt = float(volt.group(1))
+        sn, fw = re.search(r"ST-LINK SN\s*:\s*(\S+)", out), re.search(r"ST-LINK FW\s*:\s*(\S+)", out)
+        if sn:
+            self.probe = (sn.group(1), fw.group(1) if fw else "?")
+        elif "No debug probe" in out or "No ST-Link detected" in out:
+            self.probe = None
         return p.returncode, out
+
+    def find_probe(self):
+        """Asks the programmer for the connected ST-LINK, without touching a board."""
+        self.raw("-l", "st-link-only", timeout=30)
+        return self.probe
+
+    def status(self) -> tuple[str, bool]:
+        """One line for the display, and whether everything needed is there."""
+        if not self.probe:
+            return "Programmer  no ST-LINK found", False
+        text = f"Programmer  ST-LINK {self.probe[0]}  FW {self.probe[1]}"
+        if self.supply:
+            text += f"   OUT {self.supply.millivolt / 1000:.1f} V {'on' if self.supply.on else 'off'}"
+        if self.board_volt is not None:
+            text += f"   board {self.board_volt:.2f} V"
+        if self.last:
+            text += f"   {self.last}"
+        return text, True
 
     def run(self, *command: str, what: str, timeout: int = 120) -> str:
         """One call with a connection to the chip. The program reports errors as text and by its exit code."""
+        self.last = what.lower() + " ..."
         code, out = self.raw(*self.connect, *command, timeout=timeout)
+        self.last = ""
         errors = [line.strip() for line in out.splitlines() if line.strip().lower().startswith("error")]
         if code or errors:
             reason = errors[0] if errors else "exit code " + str(code)
@@ -332,8 +366,10 @@ QUESTIONS = {
 class Plain:
     """Line by line, for a terminal without curses or for a log."""
 
-    def start(self, info: list[str], rows: list[dict], target: int | None):
+    def start(self, info: list[str], rows: list[dict], target: int | None, prog=None):
         print("\n".join(info))
+        if prog:
+            print(prog.status()[0])
 
     def board(self):
         pass
@@ -383,8 +419,8 @@ class Screen:
         self.tick = 0
 
     # --- called from the working thread
-    def start(self, info, rows, target):
-        self.info, self.rows, self.target = info, rows, target
+    def start(self, info, rows, target, prog=None):
+        self.info, self.rows, self.target, self.prog = info, rows, target, prog
 
     def board(self):
         with self.lock:
@@ -504,6 +540,9 @@ class Screen:
             right = "   ".join(self.info[:1])
             put(0, max(31, w - 2 - len(right)), right, dim)
             put(1, 1, "─" * (w - 2), dim)
+            if getattr(self, "prog", None):
+                text, good = self.prog.status()
+                put(2, 2, text, dim if good else red | bold)
 
             # series: bar of all boards
             width = min(40, w - 44)
@@ -576,7 +615,7 @@ class Screen:
         win.refresh()
 
 
-def settings_screen(args, facts: list[str], update_key: str):
+def settings_screen(args, status, update_key: str):
     """Form shown before the series starts. Returns the update key as edited, or None if the user quit."""
     import curses, locale
     locale.setlocale(locale.LC_ALL, "")
@@ -609,6 +648,9 @@ def settings_screen(args, facts: list[str], update_key: str):
         green, red, yellow, cyan = (curses.color_pair(i) for i in (1, 2, 3, 4))
         win.keypad(True)
         at, editing, error = 0, None, ""
+        put0 = lambda text: (win.erase(), win.addstr(0, 1, text), win.refresh())
+        put0("Looking for the programmer ...")
+        facts = status(value["power"] == "probe")
         while True:
             h, w = win.getmaxyx()
             win.erase()
@@ -655,10 +697,10 @@ def settings_screen(args, facts: list[str], update_key: str):
                 cut = text if len(text) <= w - 6 else text[:text.rfind(" ", 0, w - 6)]
                 put(line, 3, cut, red | curses.A_BOLD if error else 0)
                 text, line = text[len(cut):].strip(), line + 1
-            for i, fact in enumerate(facts):
-                put(h - 2 - len(facts) + i, 3, fact, curses.A_DIM)
+            for i, (fact, good) in enumerate(facts):
+                put(h - 2 - len(facts) + i, 3, fact, curses.A_DIM if good is None else green if good else red | curses.A_BOLD)
             put(h - 1, 2, "Enter  confirm     Esc  discard" if editing is not None else
-                "↑ ↓  select     Enter  edit     ← →  change     S  start     Q  quit", curses.A_DIM)
+                "↑ ↓  select     Enter  edit     ← →  change     R  check programmer     S  start     Q  quit", curses.A_DIM)
             if error:
                 put(y + 3, 3, " " * (w - 6))
                 put(y + 3, 3, error, red | curses.A_BOLD)
@@ -686,6 +728,9 @@ def settings_screen(args, facts: list[str], update_key: str):
                 at = (at + 1) % (len(fields) + 1)
             elif k in (ord("q"), ord("Q")):
                 return False
+            elif k in (ord("r"), ord("R")):
+                put0("Looking for the programmer ...")
+                facts = status(value["power"] == "probe")
             elif k in (ord("s"), ord("S")) or at == len(fields) and k in (10, 13, curses.KEY_ENTER):
                 return True
             elif at < len(fields):
@@ -856,9 +901,24 @@ def cmd_run(args):
         key = read_update_key()
         if not key:
             sys.exit("include/secrets.h is missing or has no update key: run python3 tools/generate_keys.py first.")
-        facts = [f"Programmer   {cli}", f"Device list  firmware/production/{LIST.name}   ({len(rows)} boards, {sum(r['result'] == 'ok' for r in rows)} finished)",
-                 "The device list holds the AppKeys: keep it secret and back it up."]
-        new = settings_screen(args, facts, key)
+        finder = Programmer(cli, args.probe, args.freq, args.mode)
+
+        def status(with_supply: bool) -> list:
+            probe = finder.find_probe()
+            lines = [(f"Programmer   ST-LINK {probe[0]}  FW {probe[1]}", True) if probe else
+                     ("Programmer   no ST-LINK found: connect the probe and press R", False)]
+            if with_supply:
+                try:
+                    supply = Supply(args.power_port)
+                    lines.append((f"Power port   {supply.port}", True))
+                    supply.close()
+                except Failed:
+                    lines.append(("Power port   not found: is it a STLINK-V3PWR? Otherwise set Supply to external", False))
+            lines.append((f"Device list  firmware/production/{LIST.name}   ({len(rows)} boards, {sum(r['result'] == 'ok' for r in rows)} finished)", None))
+            lines.append(("The device list holds the AppKeys: keep it secret and back it up.", None))
+            return lines
+
+        new = settings_screen(args, status, key)
         if new is None:
             return
         if new != key:
@@ -871,6 +931,7 @@ def cmd_run(args):
     paths, boot, fw = load_images(args)
     info = summary(paths, boot, fw, args)
     prog = Programmer(cli, args.probe, args.freq, args.mode)
+    prog.find_probe()
     hashes = {"bootloader": digest(boot), "firmware": digest(fw)}
     write_list(rows)              # fails now, not after the first chip, if the folder cannot be written
     if not screens:
@@ -891,7 +952,7 @@ def cmd_run(args):
         return sum(r["result"] == "ok" for r in rows)
 
     def work():
-        ui.start(info, rows, args.target)
+        ui.start(info, rows, args.target, prog)
         while (args.count is None or done[0] < args.count) and finished() < args.target:
             if ui.ask("next") == "q":
                 break

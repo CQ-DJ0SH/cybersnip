@@ -26,7 +26,7 @@
   <li><span class="n">3</span><span>Server installieren</span><span class="d">Installer, erster Mandant, erstes Zertifikat, Updates</span></li>
   <li><span class="n">4</span><span>Das Dashboard</span><span class="d">Schalten, Ebenen und Gruppen, Geräte, Firmware, Zertifikate</span></li>
   <li><span class="n">5</span><span>Die Apps</span><span class="d">Zertifikat importieren, Schalten, einzelne Geräte, Firmware-Update</span></li>
-  <li><span class="n">6</span><span>Firmware</span><span class="d">Bauen, erstes Flashen, Anmeldung im LoRaWAN, Funkbefehle</span></li>
+  <li><span class="n">6</span><span>Firmware</span><span class="d">Bauen, erstes Flashen, Serienfertigung, Anmeldung im LoRaWAN, Funkbefehle</span></li>
   <li><span class="n">7</span><span>Fehlersuche</span><span class="d">häufige Situationen und was zu prüfen ist</span></li>
   <li><span class="n">8</span><span>Technische Daten und Lizenzen</span><span class="d"></span></li>
 </ol>
@@ -268,7 +268,7 @@ sudo ./install.sh --update</pre>
 <h3>Bauen</h3>
 <ol class="steps">
   <li>Den Ordner <code>firmware</code> in VSCodium oder VS Code mit der Erweiterung „PlatformIO IDE“ öffnen.</li>
-  <li>Die Schlüssel des Geräts erzeugen: <code>python3 tools/generate_keys.py</code> schreibt <code>include/secrets.h</code> mit einem zufälligen AppKey und einem zufälligen Update-Schlüssel. Jedes Gerät braucht eigene Schlüssel. Diese Datei nie veröffentlichen.</li>
+  <li>Die Schlüssel des Geräts erzeugen: <code>python3 tools/generate_keys.py</code> schreibt <code>include/secrets.h</code> mit einem zufälligen AppKey und einem zufälligen Update-Schlüssel. Ein einzelnes Gerät nutzt den AppKey aus dieser Datei; Platinen aus der Serienfertigung erhalten einen eigenen (siehe unten). Diese Datei nie veröffentlichen.</li>
   <li>Die Umgebung <code>battery</code> bauen.</li>
 </ol>
 
@@ -281,13 +281,60 @@ pio run -e bootloader -t upload
 pio run -e battery -t upload</pre>
 <p>Vor dem Einsatz den Leseschutz wieder einschalten; sonst lässt sich der AppKey über J3 auslesen.</p>
 
+<h3>Serienfertigung</h3>
+<p><code>tools/series_flash.py</code> programmiert viele Platinen nacheinander mit einem einzigen Firmware-Image. Es steuert <code>STM32_Programmer_CLI</code> (STM32CubeProgrammer ab 2.13) und ist für den STLINK-V3PWR geschrieben, der die Platine auch versorgen kann. In der Serie gehören DevEUI, JoinEUI und AppKey nicht zur Firmware: Sie liegen auf einer eigenen Flash-Seite dahinter. So gilt ein Image für alle Geräte, und ein Update über LoRaWAN lässt die Schlüssel unberührt.</p>
+<div class="warn"><b>Noch nicht mit Hardware erprobt</b>
+<p>Der Ablauf ist am Rechner gegen Nachbildungen des Programmierers und des Power-Ports der Sonde getestet, nicht mit Sonde und Platine. Die ersten Platinen einzeln programmieren und prüfen, bevor eine Serie läuft.</p></div>
+<table>
+  <tr><th>Anschluss</th><th>Zweck</th></tr>
+  <tr><td class="k">SWDIO, SWCLK, GND, NRST</td><td>Debug-Verbindung; das Tool verbindet unter Reset und braucht die Reset-Leitung</td></tr>
+  <tr><td class="k">T_VCC</td><td>Versorgung der Platine zurück zur Sonde; ohne sie findet die Sonde keinen Chip</td></tr>
+  <tr><td class="k">OUT</td><td>Versorgung der Platine aus der Sonde (Einstellung „Supply: probe“); nach dem Einstecken der Sonde aus, höchstens 500&nbsp;mA</td></tr>
+  <tr><td class="k">USB</td><td>ein Anschluss, der mindestens 1,5&nbsp;A liefert (USB-LED der Sonde grün); sonst bleibt der Ausgang aus</td></tr>
+</table>
+<pre>python3 tools/series_flash.py check     <span class="c"># Images, Programmierer, Sonden, Geräteliste</span>
+python3 tools/series_flash.py run       <span class="c"># Einstellungen, dann Platine für Platine</span>
+python3 tools/series_flash.py list      <span class="c"># bisherige Platinen, ohne Schlüssel</span></pre>
+<p><code>run</code> öffnet eine Vollbild-Anzeige im Terminal (englisch). Sie beginnt mit den Einstellungen: Zahl der Platinen der Serie, Nummer der ersten Platine, Firmware-Variante, JoinEUI, AppKey (zufällig je Platine oder ein fester Schlüssel), Update-Schlüssel, Versorgung und Spannung, Leseschutz, Frage nach dem Selbsttest. Pfeiltasten wählen, Enter bearbeitet, S startet, Q beendet. Unter den Feldern zeigt der Bildschirm, ob der ST-LINK und sein Power-Port gefunden wurden; R sucht erneut. Während der Serie zeigt eine Statuszeile die Sonde, den Zustand ihres Ausgangs und die gemessene Platinenspannung. Ein geänderter Update-Schlüssel wird in <code>include/secrets.h</code> geschrieben und die Firmware damit neu gebaut; Platinen mit einem anderen Update-Schlüssel lehnen damit signierte Updates ab.</p>
+<div class="keep">
+<p>Für jede Platine arbeitet das Tool danach diese Schritte ab und zeigt sie an:</p>
+<pre> <span class="g">cybersnip</span> series programming                      FW 4 · battery · e6a5fbd3
+  <span class="c">Programmer  ST-LINK 004200…  FW V4J5B1P4   OUT 3.3 V on   board 3.29 V</span>
+  Series  <span class="g">███████████</span>░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  41 of 150 finished
+
+  ┌ Board no. 042 ───────────────────────────────────────┐  Last boards
+  │  DevEUI 0080 E115 0012 3456   new                    │  042  00123456  started
+  │  AppKey ················                             │  041  0012344F  ok
+  │  <span class="g">✓</span>  Supply on                                        │  040  001233E0  ok
+  │  <span class="g">✓</span>  Connect                                          │
+  │  <span class="g">✓</span>  Remove the read protection                       │
+  │  <span class="g">✓</span>  Read the chip number                             │
+  │  <span class="g">✓</span>  AppKey and device list                           │
+  │  <span class="g">✓</span>  Option byte IWDG_STOP                            │
+  │  ▸  Write and verify                                 │
+  │  ·  Read protection on                               │
+  │  ·  Restart                                          │
+  │  ·  Self-test                                        │
+  └──────────────────────────────────────────────────────┘</pre>
+</div>
+<ol class="steps">
+  <li>Die Platine anschließen und Enter drücken. Die Sonde schaltet die Versorgung ein.</li>
+  <li>Der Leseschutz des Werksmoduls wird aufgehoben. <b>Das löscht die Werksfirmware endgültig.</b></li>
+  <li>Die Chipnummer wird gelesen; sie ist die DevEUI. Eine neue Platine erhält die nächste Nummer und einen AppKey, eine bekannte behält beides.</li>
+  <li>Bootloader, Firmware und Schlüssel werden in einem Durchgang geschrieben und geprüft; danach wird der Leseschutz eingeschaltet, damit sich der AppKey nicht über J3 auslesen lässt.</li>
+  <li>Die Platine startet neu. Den Selbsttest mit Enter bestätigen oder N drücken, wenn LEDs und Relaisklicks fehlten. Ein grüner PASS- oder roter FAILED-Balken zeigt das Ergebnis.</li>
+</ol>
+<p>Die Geräteliste <code>firmware/production/devices.csv</code> hält Nummer, DevEUI, AppKey, Firmware und Ergebnis jeder Platine fest. Sie wird geschrieben, bevor ein Schlüssel in einen Chip geht, gehört nicht zum Repository und ist die einzige Kopie der AppKeys: geheim halten und sichern. Die Schlüssel sind während der Serie auch auf dem Bildschirm zu sehen.</p>
+<pre>python3 tools/series_flash.py register --url https://&lt;Server&gt; --p12 &lt;Admin-Zertifikat&gt;.p12 --level 1</pre>
+<p>trägt die fertigen Platinen am cybersnip-Server ein, der sie mit ihrem AppKey in ChirpStack anlegt. Sie erscheinen in der angegebenen Ebene ohne Gruppe mit dem Namen <code>cybersnip &lt;Nummer&gt;</code> und lassen sich im Dashboard verschieben. Dieser Schritt ist nur gegen eine Nachbildung des Servers erprobt.</p>
+
 <h3>Das Gerät im LoRaWAN anmelden</h3>
 <table>
   <tr><th>Einstellung</th><th>Wert</th></tr>
   <tr><td class="k">Aktivierung</td><td>OTAA, LoRaWAN 1.0.4, EU868, Klasse A</td></tr>
-  <tr><td class="k">DevEUI</td><td>stammt aus dem Chip; die Umgebung <code>battery_debug</code> gibt sie über den UART aus</td></tr>
+  <tr><td class="k">DevEUI</td><td>stammt aus dem Chip; die Umgebung <code>battery_debug</code> gibt sie über den UART aus, das Serientool führt sie in der Geräteliste</td></tr>
   <tr><td class="k">JoinEUI</td><td>0000000000000000</td></tr>
-  <tr><td class="k">AppKey</td><td>aus <code>include/secrets.h</code></td></tr>
+  <tr><td class="k">AppKey</td><td>aus <code>include/secrets.h</code>; bei Platinen aus der Serienfertigung aus der Geräteliste</td></tr>
   <tr><td class="k">Payload-Decoder</td><td><code>firmware/tools/decoder.js</code></td></tr>
 </table>
 <p>Das Gerät lässt sich direkt in ChirpStack anmelden oder im Dashboard mit dem Plus-Knopf einer Ebene.</p>
@@ -305,7 +352,7 @@ pio run -e battery -t upload</pre>
 </div>
 
 <h3>Update über LoRaWAN</h3>
-<p>Das Image wird in Fragmenten gesendet, eines je Uplink des Geräts, mit einer CRC-32 und einem mit dem Update-Schlüssel erzeugten Authentifizierungs-Tag geprüft und vom Bootloader installiert. Ein Gerät nimmt nur eine höhere Version an und nur ein Image, das mit seinen eigenen Schlüsseln gebaut wurde. Eine automatische Rückkehr zur vorherigen Firmware gibt es nicht: Ein Image, das angenommen wird, aber nicht funktioniert, muss mit dem ST-LINK ersetzt werden. Für Community-Netze mit Downlink-Begrenzung ist das Update nicht geeignet.</p>
+<p>Das Image wird in Fragmenten gesendet, eines je Uplink des Geräts, mit einer CRC-32 und einem mit dem Update-Schlüssel erzeugten Authentifizierungs-Tag geprüft und vom Bootloader installiert. Ein Gerät nimmt nur eine höhere Version an und nur ein Image, das mit seinem Update-Schlüssel signiert ist; die Platinen einer Serie teilen diesen Schlüssel, ein Image gilt also für die ganze Serie. Eine automatische Rückkehr zur vorherigen Firmware gibt es nicht: Ein Image, das angenommen wird, aber nicht funktioniert, muss mit dem ST-LINK ersetzt werden. Für Community-Netze mit Downlink-Begrenzung ist das Update nicht geeignet.</p>
 
 <h2><span class="no">Kapitel 7</span>Fehlersuche</h2>
 <table class="long">

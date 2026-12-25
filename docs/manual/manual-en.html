@@ -26,7 +26,7 @@
   <li><span class="n">3</span><span>Installing the server</span><span class="d">installer, first tenant, first certificate, updates</span></li>
   <li><span class="n">4</span><span>The dashboard</span><span class="d">switching, levels and groups, devices, firmware, certificates</span></li>
   <li><span class="n">5</span><span>The apps</span><span class="d">certificate import, switching, single devices, firmware update</span></li>
-  <li><span class="n">6</span><span>Firmware</span><span class="d">building, first flash, LoRaWAN registration, radio commands</span></li>
+  <li><span class="n">6</span><span>Firmware</span><span class="d">building, first flash, series production, LoRaWAN registration, radio commands</span></li>
   <li><span class="n">7</span><span>Troubleshooting</span><span class="d">common situations and what to check</span></li>
   <li><span class="n">8</span><span>Technical data and licences</span><span class="d"></span></li>
 </ol>
@@ -267,7 +267,7 @@ sudo ./install.sh --update</pre>
 <h3>Building</h3>
 <ol class="steps">
   <li>Open the folder <code>firmware</code> in VSCodium or VS Code with the extension "PlatformIO IDE".</li>
-  <li>Create the keys of the device: <code>python3 tools/generate_keys.py</code> writes <code>include/secrets.h</code> with a random AppKey and a random update key. Every device needs its own keys. Never publish this file.</li>
+  <li>Create the keys of the device: <code>python3 tools/generate_keys.py</code> writes <code>include/secrets.h</code> with a random AppKey and a random update key. A single device uses the AppKey from this file; boards from series production get their own (see below). Never publish this file.</li>
   <li>Build the environment <code>battery</code>.</li>
 </ol>
 
@@ -280,13 +280,60 @@ pio run -e bootloader -t upload
 pio run -e battery -t upload</pre>
 <p>Turn the read protection back on before use; otherwise the AppKey can be read out via J3.</p>
 
+<h3>Series production</h3>
+<p><code>tools/series_flash.py</code> programs many boards one after the other with one firmware image. It drives <code>STM32_Programmer_CLI</code> (STM32CubeProgrammer 2.13 or newer) and was written for the STLINK-V3PWR, which can also supply the board. In a series, DevEUI, JoinEUI and AppKey are not part of the firmware: they lie in a flash page of their own behind it, so one image serves all devices and an update over LoRaWAN leaves the keys alone.</p>
+<div class="warn"><b>Not yet tried with hardware</b>
+<p>The sequence has been tested on the computer against stand-ins for the programmer and for the power port of the probe, not with a probe and a board. Program the first boards one at a time and check them before running a series.</p></div>
+<table>
+  <tr><th>Connection</th><th>Purpose</th></tr>
+  <tr><td class="k">SWDIO, SWCLK, GND, NRST</td><td>debug connection; the tool connects under reset and needs the reset line</td></tr>
+  <tr><td class="k">T_VCC</td><td>supply of the board back to the probe; without it the probe finds no chip</td></tr>
+  <tr><td class="k">OUT</td><td>supply of the board from the probe (setting "Supply: probe"); off after the probe is plugged in, 500&nbsp;mA at most</td></tr>
+  <tr><td class="k">USB</td><td>a port that delivers at least 1.5&nbsp;A (USB LED of the probe green); otherwise the output stays off</td></tr>
+</table>
+<pre>python3 tools/series_flash.py check     <span class="c"># images, programmer, probes, device list</span>
+python3 tools/series_flash.py run       <span class="c"># settings, then board after board</span>
+python3 tools/series_flash.py list      <span class="c"># boards so far, without keys</span></pre>
+<p><code>run</code> opens a full-screen display in the terminal. It starts with the settings: number of boards in the series, number of the first board, firmware build, JoinEUI, AppKey (random for each board, or one fixed key), update key, supply and voltage, read protection, self-test question. Arrow keys select, Enter edits, S starts, Q quits. Below the fields the screen shows whether the ST-LINK and its power port were found; R looks again. During the series a status line shows the probe, the state of its output and the board voltage it measured. A changed update key is written to <code>include/secrets.h</code> and the firmware is rebuilt with it; boards made with another update key reject updates signed with the new one.</p>
+<div class="keep">
+<p>For every board the tool then works through these steps and shows them:</p>
+<pre> <span class="g">cybersnip</span> series programming                      FW 4 · battery · e6a5fbd3
+  <span class="c">Programmer  ST-LINK 004200…  FW V4J5B1P4   OUT 3.3 V on   board 3.29 V</span>
+  Series  <span class="g">███████████</span>░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  41 of 150 finished
+
+  ┌ Board no. 042 ───────────────────────────────────────┐  Last boards
+  │  DevEUI 0080 E115 0012 3456   new                    │  042  00123456  started
+  │  AppKey ················                             │  041  0012344F  ok
+  │  <span class="g">✓</span>  Supply on                                        │  040  001233E0  ok
+  │  <span class="g">✓</span>  Connect                                          │
+  │  <span class="g">✓</span>  Remove the read protection                       │
+  │  <span class="g">✓</span>  Read the chip number                             │
+  │  <span class="g">✓</span>  AppKey and device list                           │
+  │  <span class="g">✓</span>  Option byte IWDG_STOP                            │
+  │  ▸  Write and verify                                 │
+  │  ·  Read protection on                               │
+  │  ·  Restart                                          │
+  │  ·  Self-test                                        │
+  └──────────────────────────────────────────────────────┘</pre>
+</div>
+<ol class="steps">
+  <li>Connect the board and press Enter. The probe switches the supply on.</li>
+  <li>The read protection of the factory module is removed. <b>This erases the factory firmware for good.</b></li>
+  <li>The chip number is read; it is the DevEUI. A new board gets the next number and an AppKey, a known board keeps both.</li>
+  <li>Bootloader, firmware and keys are written in one pass and verified; then the read protection is turned on, so that the AppKey cannot be read out via J3.</li>
+  <li>The board is restarted. Confirm the self-test with Enter, or press N if LEDs and relay clicks were missing. A green PASS or a red FAILED bar shows the result.</li>
+</ol>
+<p>The device list <code>firmware/production/devices.csv</code> records number, DevEUI, AppKey, firmware and result of every board. It is written before a key goes into a chip, is not part of the repository and is the only copy of the AppKeys: keep it secret and back it up. The keys are also visible on the screen during the series.</p>
+<pre>python3 tools/series_flash.py register --url https://&lt;server&gt; --p12 &lt;admin certificate&gt;.p12 --level 1</pre>
+<p>enters the finished boards on the cybersnip server, which creates them in ChirpStack with their AppKey. They appear in the given level without a group, named <code>cybersnip &lt;number&gt;</code>, and can be moved in the dashboard. This step has only been tried against a stand-in for the server.</p>
+
 <h3>Registering the device in LoRaWAN</h3>
 <table>
   <tr><th>Setting</th><th>Value</th></tr>
   <tr><td class="k">Activation</td><td>OTAA, LoRaWAN 1.0.4, EU868, class A</td></tr>
-  <tr><td class="k">DevEUI</td><td>taken from the chip; printed by the environment <code>battery_debug</code> on the UART</td></tr>
+  <tr><td class="k">DevEUI</td><td>taken from the chip; printed by the environment <code>battery_debug</code> on the UART and listed by the series tool</td></tr>
   <tr><td class="k">JoinEUI</td><td>0000000000000000</td></tr>
-  <tr><td class="k">AppKey</td><td>from <code>include/secrets.h</code></td></tr>
+  <tr><td class="k">AppKey</td><td>from <code>include/secrets.h</code>; for boards from series production from the device list</td></tr>
   <tr><td class="k">Payload decoder</td><td><code>firmware/tools/decoder.js</code></td></tr>
 </table>
 <p>The device can be registered in ChirpStack directly or in the dashboard with the plus button of a level.</p>
@@ -304,7 +351,7 @@ pio run -e battery -t upload</pre>
 </div>
 
 <h3>Update over LoRaWAN</h3>
-<p>The image is sent in fragments, one per uplink of the device, checked with a CRC-32 and an authentication tag made with the update key, and installed by the bootloader. A device accepts only a higher version and only an image built with its own keys. There is no automatic return to the previous firmware: an image that is accepted but does not work has to be replaced with the ST-LINK. The update is not suitable for community networks with a downlink limit.</p>
+<p>The image is sent in fragments, one per uplink of the device, checked with a CRC-32 and an authentication tag made with the update key, and installed by the bootloader. A device accepts only a higher version and only an image signed with its update key; boards of one series share that key, so one image serves the series. There is no automatic return to the previous firmware: an image that is accepted but does not work has to be replaced with the ST-LINK. The update is not suitable for community networks with a downlink limit.</p>
 
 <h2><span class="no">Chapter 7</span>Troubleshooting</h2>
 <table class="long">
