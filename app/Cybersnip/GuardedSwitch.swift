@@ -35,7 +35,8 @@ struct GuardedSwitch: View {
     private static let plateGrey = Color(red: 0.25, green: 0.29, blue: 0.36)
     private static let plateStripe = Color(red: 0.68, green: 0.59, blue: 0.24)
 
-    /// Mounting plate with a screw in each corner.
+    /// Mounting plate with a screw in each corner. A light bevel, a thin side below and a soft
+    /// shadow make it stand out from the surface.
     private var plate: some View {
         RoundedRectangle(cornerRadius: radius)
             .fill(Self.plateGrey)
@@ -45,7 +46,17 @@ struct GuardedSwitch: View {
                     .stroke(Self.plateStripe.opacity(0.32), lineWidth: size * 0.09)
                     .clipShape(RoundedRectangle(cornerRadius: radius))
             )
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.cable, lineWidth: 1))
+            // light from the upper left
+            .overlay(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(
+                colors: [.white.opacity(0.12), .clear, .black.opacity(0.18)], startPoint: .topLeading, endPoint: .bottom)))
+            // bevelled edge: lit at the top, in shadow at the bottom
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(LinearGradient(
+                colors: [.white.opacity(0.4), Theme.cable, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom),
+                lineWidth: max(1, size * 0.012)))
+            // side of the plate and its shadow
+            .background(RoundedRectangle(cornerRadius: radius).fill(Color(red: 0.15, green: 0.18, blue: 0.22))
+                .offset(y: size * 0.022)
+                .shadow(color: .black.opacity(0.45), radius: size * 0.025, y: size * 0.02))
             .overlay {
                 let inset = size * 0.13
                 ForEach(0..<4, id: \.self) { i in

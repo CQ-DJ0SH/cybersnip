@@ -201,10 +201,17 @@ private object Guard {
     val mark = Color(0.86f, 1.0f, 0.93f)
 }
 
-/** Mounting plate with diagonal stripes in a muted yellow and a socket screw in each corner. */
+/**
+ * Mounting plate with diagonal stripes in a muted yellow and a socket screw in each corner.
+ * A light bevel, a thin side below and a soft shadow make it stand out from the surface.
+ */
 private fun DrawScope.plate() {
     val s = size.width
     val corner = CornerRadius(s * 0.07f)
+    val depth = s * 0.022f
+    drawRoundRect(Color.Black.copy(alpha = 0.22f), Offset(-depth * 0.4f, depth * 0.6f), Size(s + depth * 0.8f, s + depth * 1.6f), CornerRadius(s * 0.085f))
+    drawRoundRect(Color.Black.copy(alpha = 0.3f), Offset(0f, depth * 1.5f), Size(s, s), corner)
+    drawRoundRect(Color(0.15f, 0.18f, 0.22f), Offset(0f, depth), Size(s, s), corner)   // side of the plate
     drawRoundRect(PlateGrey, cornerRadius = corner)
     clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, s, s, corner)) }) {
         var x = -s
@@ -212,8 +219,15 @@ private fun DrawScope.plate() {
             drawLine(PlateStripe.copy(alpha = 0.32f), Offset(x, s), Offset(x + s, 0f), strokeWidth = s * 0.09f)
             x += s * 0.26f
         }
+        // light from the upper left
+        drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.Transparent, Color.Black.copy(alpha = 0.18f)), Offset(0f, 0f), Offset(s * 0.6f, s)))
     }
-    drawRoundRect(Style.Cable, cornerRadius = corner, style = Stroke(1.dp.toPx()))
+    // bevelled edge: lit at the top, in shadow at the bottom
+    val edge = max(1.dp.toPx(), s * 0.012f)
+    drawRoundRect(
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.4f), Style.Cable, Color.Black.copy(alpha = 0.5f)), 0f, s),
+        Offset(edge / 2, edge / 2), Size(s - edge, s - edge), CornerRadius(s * 0.07f - edge / 2), style = Stroke(edge),
+    )
     val inset = s * 0.13f
     listOf(12f, 41f, 27f, 53f).forEachIndexed { i, turn ->
         screw(Offset(if (i % 2 == 0) inset else s - inset, if (i < 2) inset else s - inset), s * 0.105f, turn)
