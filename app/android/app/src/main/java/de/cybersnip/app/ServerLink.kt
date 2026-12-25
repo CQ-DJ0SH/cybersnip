@@ -110,6 +110,9 @@ class CredentialStore(context: Context) {
     }
 }
 
+/** One line of the server's log: a command or a change of the setup. */
+data class LogEntry(val id: Long, val time: Long, val who: String, val action: String, val detail: String)
+
 /** What the server sends: three levels with eight positions each. See server/README.md. */
 data class ServerConfig(val tenant: String, val role: String, val levels: List<SnipLevel>)
 
@@ -195,6 +198,14 @@ class ServerLink(private val credential: Credential) {
                 )
             },
         )
+    }
+
+    /** The newest entries of the log; with `before` the ones older than that entry. A full page means there may be more. */
+    suspend fun log(before: Long? = null): List<LogEntry> {
+        val rows = org.json.JSONArray(call("GET", if (before == null) "log" else "log?before=$before"))
+        return (0 until rows.length()).map { rows.getJSONObject(it) }.map {
+            LogEntry(it.getLong("id"), it.getLong("ts"), it.optString("who"), it.optString("action"), it.optString("detail"))
+        }
     }
 
     /** `position` null: all cybersnips of the level. */

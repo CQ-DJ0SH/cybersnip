@@ -22,6 +22,7 @@ log = logging.getLogger("cybersnip")
 
 HOLD_SECONDS = 3
 PENDING_TIMEOUT_S = 6 * 3600      # a command not confirmed after this time is no longer shown as pending
+LOG_PAGE = 200                    # entries of the log per request; older ones are fetched with ?before=
 OFFLINE_AFTER_S = 3 * 5 * 60      # no contact for three heartbeat intervals: shown as offline
 DEMO_VERSION = 4                  # firmware version a demo device reports until it is "updated"
 DEMO_UPDATE_S = 30                # a simulated update takes this long
@@ -159,9 +160,11 @@ def config(c: Client = Depends(client)):
 
 
 @app.get("/api/v1/log")
-def recent(c: Client = Depends(client)):
-    return [dict(r) for r in db.query("select ts, who, action, detail from log where tenant_id=? order by id desc limit 30",
-                                      c.tenant_id)]
+def recent(before: int | None = None, c: Client = Depends(client)):
+    """The newest entries; with before=<id> the ones older than that entry. A full page means there may be more."""
+    return [dict(r) for r in db.query(
+        "select id, ts, who, action, detail from log where tenant_id=? and id < ? order by id desc limit ?",
+        c.tenant_id, before if before is not None else 2 ** 62, LOG_PAGE)]
 
 
 # ---------------------------------------------------------------- switching

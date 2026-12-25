@@ -188,7 +188,7 @@ sudo ./install.sh --update</pre>
 
 <h3>Was der Bildschirm zeigt</h3>
 <ul>
-  <li><strong>Titelzeile:</strong> letzte Befehle, Einstellungen, helles oder dunkles Design und der Name des eigenen Zertifikats mit seiner Rolle. Sie bleibt beim Scrollen stehen.</li>
+  <li><strong>Titelzeile:</strong> der Name des eigenen Zertifikats mit seiner Rolle, letzte Befehle, helles oder dunkles Design und Einstellungen. Sie bleibt beim Scrollen stehen.</li>
   <li><strong>Spalte:</strong> eine Ebene. Der <strong>Master snip</strong> schaltet alle cybersnips der Ebene. Links und rechts davon: ein grüner Haken, wenn alle online und alle verbunden sind, sonst ein Warndreieck mit der Zahl der Geräte, die offline oder getrennt sind.</li>
   <li><strong>Gruppenplätze:</strong> die acht Plätze der Ebene mit Gerätezahl und Name. Ein Platz mit getrennten Geräten ist rot umrandet; unbenutzte Plätze sind ausgegraut.</li>
   <li><strong>Kacheln:</strong> eine je cybersnip, mit eigenem Schalter, Name, DevEUI, Batteriespannung, letztem Kontakt, Firmware-Version und Gruppe.</li>
@@ -214,7 +214,7 @@ sudo ./install.sh --update</pre>
 </table>
 
 <h3>Letzte Befehle</h3>
-<p>Der Uhr-Knopf in der Titelzeile listet die letzten Befehle und Änderungen an der Einrichtung, mit Uhrzeit und dem Namen des Zertifikats, von dem sie stammen.</p>
+<p>Der Uhr-Knopf in der Titelzeile listet die letzten Befehle und Änderungen an der Einrichtung, mit Uhrzeit und dem Namen des Zertifikats, von dem sie stammen. Angezeigt werden die neuesten 200 Einträge; <strong>Load older</strong> am Ende der Liste holt die 200 davor. Der Server bewahrt alle Einträge auf.</p>
 
 <h3>Einstellungen <span class="small">(admin)</span></h3>
 <h4>Firmware</h4>
@@ -256,7 +256,11 @@ sudo ./install.sh --update</pre>
 <p>Wird eine neuere Firmware angeboten, steht sie neben der installierten Version. Mit einem Admin-Zertifikat <em>update to version n</em> antippen und bestätigen; der Fortschritt wird in Prozent angezeigt, und das Update lässt sich abbrechen. Mit einem Operator-Zertifikat zeigt die App nur, dass eine Version verfügbar ist.</p>
 
 <h3>Weitere Einstellungen</h3>
-<p>Die Zeit, nach der eine geöffnete Klappe von selbst schließt (4 bis 30 Sekunden), und die haptische Rückmeldung. Der Reiter <strong>Info</strong> erklärt die Bedienung in Kürze und zeigt die Version der App.</p>
+<p>Die Zeit, nach der eine geöffnete Klappe von selbst schließt (4 bis 30 Sekunden), und die haptische Rückmeldung.</p>
+
+<h3>Log</h3>
+<p>Der Reiter <strong>Log</strong> listet die letzten Befehle und Änderungen an der Einrichtung, die neuesten zuerst, mit Uhrzeit und dem Namen des Zertifikats, von dem sie stammen. Neue Einträge erscheinen von selbst; <em>Load older</em> am Ende holt frühere.</p>
+<p>Der Reiter <strong>Info</strong> erklärt die Bedienung in Kürze und zeigt die Version der App.</p>
 
 <h2><span class="no">Kapitel 6</span>Firmware</h2>
 <p>Die Firmware ist ein PlatformIO-Projekt im Ordner <code>firmware</code>. Die vollständige Anleitung steht in <code>firmware/README.md</code> (englisch); dieses Kapitel ist die Kurzfassung.</p>

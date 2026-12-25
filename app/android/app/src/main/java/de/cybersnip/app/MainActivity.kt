@@ -98,7 +98,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(fleet: Fleet) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("Control" to R.drawable.ic_power, "Settings" to R.drawable.ic_settings, "Info" to R.drawable.ic_info)
+    val tabs = listOf("Control" to R.drawable.ic_power, "Settings" to R.drawable.ic_settings,
+        "Log" to R.drawable.ic_clock, "Info" to R.drawable.ic_info)
     Scaffold(
         containerColor = Style.Ink,
         bottomBar = {
@@ -125,6 +126,7 @@ private fun App(fleet: Fleet) {
             when (tab) {
                 0 -> ControlScreen(fleet)
                 1 -> SettingsScreen(fleet)
+                2 -> LogScreen(fleet)
                 else -> InfoScreen()
             }
         }

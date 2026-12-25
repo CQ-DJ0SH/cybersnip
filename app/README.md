@@ -46,4 +46,7 @@ Both apps have been run in the simulator and the emulator against a server with 
 certificate, reading the levels, disconnecting and reconnecting a group. The Android app has also been
 tried on a real phone, the iOS app has not. The path to a real cybersnip over LoRaWAN is untested.
 
+The **Log** tab of both apps lists the last commands and changes of the setup from the server (`GET /log`),
+newest first, and loads older entries on request.
+
 The icons of the Android tab bar and the scissors are outlines from the Feather icon set (MIT License).

@@ -133,6 +133,15 @@ struct ServerConfig: Decodable {
 }
 
 /// HTTPS to the cybersnip server, authenticated with the client certificate.
+/// One line of the server's log: a command or a change of the setup.
+struct LogEntry: Decodable, Identifiable {
+    let id: Int
+    let ts: Double
+    let who: String
+    let action: String
+    let detail: String
+}
+
 final class ServerLink: NSObject, URLSessionDelegate {
     let credential: Credential
     private lazy var session: URLSession = {
@@ -158,8 +167,10 @@ final class ServerLink: NSObject, URLSessionDelegate {
         }
     }
 
-    private func call(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Data {
-        var request = URLRequest(url: credential.server.appendingPathComponent("api/v1/" + path))
+    private func call(_ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil) async throws -> Data {
+        var url = credential.server.appendingPathComponent("api/v1/" + path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         if let body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -179,6 +190,12 @@ final class ServerLink: NSObject, URLSessionDelegate {
 
     func config() async throws -> ServerConfig {
         try JSONDecoder().decode(ServerConfig.self, from: try await call("GET", "config"))
+    }
+
+    /// The newest entries of the log; with `before` the ones older than that entry. A full page means there may be more.
+    func log(before: Int? = nil) async throws -> [LogEntry] {
+        let query = before.map { [URLQueryItem(name: "before", value: String($0))] } ?? []
+        return try JSONDecoder().decode([LogEntry].self, from: try await call("GET", "log", query: query))
     }
 
     /// `position` nil: all cybersnips of the level.

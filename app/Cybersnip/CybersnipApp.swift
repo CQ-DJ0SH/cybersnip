@@ -154,6 +154,12 @@ final class Fleet: ObservableObject {
         polling = nil
     }
 
+    /// A page of the server's log; nil without a certificate. Throws when the server cannot be read.
+    func log(before: Int? = nil) async throws -> [LogEntry]? {
+        guard let link else { return nil }
+        return try await link.log(before: before)
+    }
+
     func refresh() async {
         guard let link else { return }
         do {
@@ -253,6 +259,8 @@ struct CybersnipApp: App {
                     .tabItem { Label("Control", systemImage: "power") }
                 SettingsView()
                     .tabItem { Label("Settings", systemImage: "gearshape") }
+                LogView()
+                    .tabItem { Label("Log", systemImage: "clock.arrow.circlepath") }
                 InfoView()
                     .tabItem { Label("Info", systemImage: "info.circle") }
             }

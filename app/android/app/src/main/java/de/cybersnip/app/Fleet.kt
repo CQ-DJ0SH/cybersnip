@@ -126,6 +126,9 @@ class Fleet(application: Application) : AndroidViewModel(application) {
         lastCommand = null
     }
 
+    /** A page of the server's log; null without a certificate. Throws when the server cannot be read. */
+    suspend fun log(before: Long? = null): List<LogEntry>? = link?.log(before)
+
     suspend fun refresh() {
         val link = link ?: return
         try {

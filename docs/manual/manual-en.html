@@ -187,7 +187,7 @@ sudo ./install.sh --update</pre>
 
 <h3>What the screen shows</h3>
 <ul>
-  <li><strong>Title bar:</strong> recent commands, settings, light or dark theme, and the name of your certificate with its role. It stays in place while scrolling.</li>
+  <li><strong>Title bar:</strong> the name of your certificate with its role, recent commands, light or dark theme, and settings. It stays in place while scrolling.</li>
   <li><strong>Column:</strong> one level. The <strong>master snip</strong> switches all cybersnips of the level. Left and right of it: a green tick when all are online and all connected, otherwise a warning triangle with the number of devices that are offline or disconnected.</li>
   <li><strong>Group positions:</strong> the eight positions of the level, with number of devices and name. A position with disconnected devices has a red border; unused positions are greyed out.</li>
   <li><strong>Tiles:</strong> one per cybersnip, with its own switch, name, DevEUI, battery voltage, last contact, firmware version and group.</li>
@@ -213,7 +213,7 @@ sudo ./install.sh --update</pre>
 </table>
 
 <h3>Recent commands</h3>
-<p>The clock button in the title bar lists the last commands and changes to the setup, with time and the name of the certificate that made them.</p>
+<p>The clock button in the title bar lists the last commands and changes to the setup, with time and the name of the certificate that made them. It shows the newest 200 entries; <strong>Load older</strong> at the end of the list fetches the 200 before them. The server keeps all entries.</p>
 
 <h3>Settings <span class="small">(admin)</span></h3>
 <h4>Firmware</h4>
@@ -255,7 +255,11 @@ sudo ./install.sh --update</pre>
 <p>If a newer firmware is offered, it is shown beside the installed version. With an admin certificate, tap <em>update to version n</em> and confirm; the progress is shown in per cent and the update can be aborted. With an operator certificate the app shows only that a version is available.</p>
 
 <h3>Further settings</h3>
-<p>The time after which an opened cover closes by itself (4 to 30 seconds) and haptic feedback. The <strong>Info</strong> tab explains the operation in short and shows the app version.</p>
+<p>The time after which an opened cover closes by itself (4 to 30 seconds) and haptic feedback.</p>
+
+<h3>Log</h3>
+<p>The <strong>Log</strong> tab lists the last commands and changes to the setup, newest first, with time and the name of the certificate that made them. New entries appear by themselves; <em>Load older</em> at the end fetches earlier ones.</p>
+<p>The <strong>Info</strong> tab explains the operation in short and shows the app version.</p>
 
 <h2><span class="no">Chapter 6</span>Firmware</h2>
 <p>The firmware is a PlatformIO project in the folder <code>firmware</code>. The full instructions are in <code>firmware/README.md</code>; this chapter is the short form.</p>

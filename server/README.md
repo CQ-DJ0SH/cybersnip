@@ -73,7 +73,7 @@ The [manual](../docs/cybersnip-manual-en.pdf) describes the first steps after th
 | `GET /me` | any | tenant, certificate name, role |
 | `GET /config` | any | levels, the eight positions of each (unused ones marked), cybersnips with state, battery voltage, last contact |
 | `POST /command` | any | `{"target": "all" \| "level" \| "group" \| "device", "action": "disconnect" \| "connect", "level", "position", "dev_eui", "reconnect_min"}` |
-| `GET /log` | any | the last commands and setup changes |
+| `GET /log` | any | the last 200 commands and setup changes; `?before=<id>` returns the 200 before that entry |
 | `GET /about` | any | version of the service, links to the manual and the sources |
 | `GET /hardware` | admin | facts about the server and its load figures of the last 24 hours |
 | `PUT /levels/{no}` | admin | name of a level |

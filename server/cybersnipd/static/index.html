@@ -36,7 +36,9 @@ header { display: flex; align-items: center; gap: 14px; padding: 16px 20px; marg
          position: sticky; top: 0; z-index: 20; background: var(--ink); }
 header img.symbol { height: 44px; }
 header img.wordmark { height: 22px; }
-header #logBtn { margin-left: auto; }
+header .who { margin-left: auto; }
+header .btn.icon { margin-left: 8px; }
+header #themeBtn { margin-left: -4px; }   /* log and theme sit together as a pair */
 .btn.icon { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--mute); }
 .btn.icon:hover { color: var(--text); }
 .btn.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -170,6 +172,7 @@ dialog .err { color: var(--cut); font-size: 13px; min-height: 1.3em; margin-top:
 .logbox { color: var(--mute); font-size: 13px; max-height: 60vh; overflow: auto; }
 .logbox div { border-top: 1px solid var(--rule); padding: 4px 0; display: flex; gap: 12px; }
 .logbox time { color: var(--cable); min-width: 118px; }
+.logbox > .btn { display: block; margin: 10px auto 4px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 0 0 14px; }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; cursor: pointer; color: var(--mute); }
 .tabs button.on { color: var(--text); border-bottom-color: var(--live); }
@@ -217,17 +220,17 @@ h4.sub { margin: 16px 0 0; font-size: 12px; letter-spacing: .12em; text-transfor
 <header>
   <img class="symbol" id="symbol" src="/static/symbol.svg" alt="">
   <img class="wordmark" id="wordmark" src="/static/wordmark.svg" alt="cybersnip">
+  <div class="who" id="who"></div>
   <button class="btn icon" id="logBtn" type="button" title="Recent commands" aria-label="Recent commands">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg>
-  </button>
-  <button class="btn icon" id="settingsBtn" type="button" title="Settings" aria-label="Settings" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.600-1.500L14 2.500h-4l-.5 2.600a7.600 7.600 0 0 0-2.600 1.500l-2.300-1-2 3.400 2 1.500a7.600 7.600 0 0 0 0 3l-2 1.500 2 3.400 2.300-1a7.600 7.600 0 0 0 2.600 1.500l.5 2.600h4l.5-2.600a7.600 7.600 0 0 0 2.600-1.500l2.300 1 2-3.400z"/></svg>
   </button>
   <button class="btn icon" id="themeBtn" type="button" aria-label="Switch between light and dark">
     <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
     <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>
   </button>
-  <div class="who" id="who"></div>
+  <button class="btn icon" id="settingsBtn" type="button" title="Settings" aria-label="Settings" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.600-1.500L14 2.500h-4l-.5 2.600a7.600 7.600 0 0 0-2.600 1.500l-2.300-1-2 3.400 2 1.500a7.600 7.600 0 0 0 0 3l-2 1.500 2 3.400 2.300-1a7.600 7.600 0 0 0 2.600 1.500l.5 2.600h4l.5-2.600a7.600 7.600 0 0 0 2.600-1.500l2.300 1 2-3.400z"/></svg>
+  </button>
 </header>
 <div id="fail"></div>
 <section class="master">
@@ -535,10 +538,23 @@ async function showLog() {
   dlg.onclose = () => { busy--; refresh(true); };
   dlg.showModal();
   try {
+    const PAGE = 200;   // LOG_PAGE of the server: a full page means there may be older entries
+    const row = (l) => h("div", {},
+      h("time", {}, new Date(l.ts * 1000).toLocaleString()), h("span", {}, `${l.who}: ${l.action} \u2013 ${l.detail}`));
+    const more = h("button", { class: "btn", type: "button" }, "Load older");
+    const add = (log) => {
+      more.remove(); box.append(...log.map(row));
+      if (log.length < PAGE) return;
+      more.onclick = async () => {
+        more.disabled = true;
+        try { add(await api("GET", "/log?before=" + log[log.length - 1].id)); }
+        catch (e) { more.disabled = false; more.textContent = "Load older \u2013 " + e.message; }
+      };
+      more.disabled = false; more.textContent = "Load older"; box.append(more);
+    };
     const log = await api("GET", "/log");
-    box.replaceChildren(...(log.length ? log.map(l => h("div", {},
-      h("time", {}, new Date(l.ts * 1000).toLocaleString()), h("span", {}, `${l.who}: ${l.action} \u2013 ${l.detail}`)))
-      : [h("div", {}, "Nothing yet.")]));
+    box.replaceChildren();
+    if (log.length) add(log); else box.append(h("div", {}, "Nothing yet."));
   } catch (e) { box.textContent = e.message; }
 }
 $("#logBtn").addEventListener("click", showLog);
