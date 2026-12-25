@@ -116,7 +116,7 @@ struct SettingsView: View {
             Text("DevEUI: \(device.devEui.uppercased())")
                 .font(.caption.monospaced()).foregroundStyle(Theme.mute)
             // a battery symbol instead of the word
-            (Text(Image(systemName: "battery.100percent")) + Text(" \(device.batteryV.map { String(format: "%.2f V", $0) } ?? "–") · FW \(device.firmware.map(String.init) ?? "–") · last contact: \(Self.ago(device.lastSeen))"))
+            (Text(Image(systemName: "battery.100percent")) + Text(" \(device.batteryV.map { String(format: "%.2f V", $0) } ?? "–") · FW \(device.firmware.map(String.init) ?? "–") · \(Self.ago(device.lastSeen))"))
                 .font(.caption).foregroundStyle(Theme.mute).lineLimit(1).minimumScaleFactor(0.8)
                 .accessibilityLabel("Battery \(device.batteryV.map { String(format: "%.2f volts", $0) } ?? "unknown"), last contact \(Self.ago(device.lastSeen)), firmware version \(device.firmware.map(String.init) ?? "unknown")")
             // a newer version on offer gets a line of its own under the installed one

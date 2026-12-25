@@ -240,7 +240,7 @@ private fun DeviceRow(fleet: Fleet, device: SnipDevice) {
                 androidx.compose.ui.res.painterResource(R.drawable.ic_battery), contentDescription = "Battery",
                 tint = Style.Mute, modifier = Modifier.size(15.dp),
             )
-            Text(" ${device.batteryV?.let { String.format(java.util.Locale.US, "%.2f V", it) } ?: "–"} · FW ${device.firmware ?: "–"} · last contact: ${ago(device.lastSeen)}",
+            Text(" ${device.batteryV?.let { String.format(java.util.Locale.US, "%.2f V", it) } ?: "–"} · FW ${device.firmware ?: "–"} · ${ago(device.lastSeen)}",
                  color = Style.Mute, fontSize = 12.sp)
         }
         var ask by remember(device.devEui) { mutableStateOf(false) }
