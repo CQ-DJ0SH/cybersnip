@@ -72,6 +72,8 @@ All files, comments and schematic labels are in English.
 - Apps ([app](app)): [MIT License](app/LICENSE)
 - Hardware ([hardware](hardware), [enclosure](enclosure)): [CERN Open Hardware Licence Version 2 – Permissive](hardware/LICENSE) (CERN-OHL-P-2.0)
 
+Both texts are also in the main folder: [LICENSE-MIT](LICENSE-MIT) and [LICENSE-CERN-OHL-P-2.0](LICENSE-CERN-OHL-P-2.0).
+
 Copyright © 2026 CQ-DJ0SH. The cybersnip name and logo are not covered by these licenses.
 
 ---
