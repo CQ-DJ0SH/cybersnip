@@ -1,0 +1,24 @@
+cybersnip is the remote control for cybersnip network disconnectors: small battery-powered devices that are looped into a CAT7 cable between two RJ45 sockets and open the line with latching relays on a LoRaWAN command. The result is an air gap – the connection is physically interrupted, not just blocked by software.
+
+The app talks to your own cybersnip server. It shows the groups of a site as guarded switches and sends the commands to cut or restore the connections.
+
+<b>Features</b>
+
+• Three levels with eight groups each, for example a hotel with reception, offices, servers and guest Wi-Fi
+• One master switch per level for all groups at once
+• Guarded switches: lift the cover for one second, then hold the button for three seconds – nothing is switched by accident
+• Device list per group with DevEUI, battery voltage, firmware version and last contact
+• Switch single devices
+• Start firmware updates over LoRaWAN when a newer version is on offer
+• Log of the recent commands with time and certificate name
+• Light and dark appearance
+
+<b>Access</b>
+
+There are no user names and no passwords. The app authenticates with a password-protected client certificate that the operator of the server issues. You import the certificate file once; it also names the server. Without a certificate the app shows nothing.
+
+<b>Requirements</b>
+
+A cybersnip server and cybersnip devices in reach of a LoRaWAN gateway. Everything is open source: firmware, server and apps under the MIT License, hardware under CERN-OHL-P-2.0. The project is a draft; the devices have not been manufactured yet.
+
+LoRaWAN® is a mark used under license from the LoRa Alliance®.

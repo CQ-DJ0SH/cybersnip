@@ -1,0 +1,1 @@
+Remote control for cybersnip network disconnectors over LoRaWAN

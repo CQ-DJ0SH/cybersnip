@@ -1,0 +1,24 @@
+cybersnip ist die Fernbedienung für cybersnip-Netzwerktrenner: kleine batteriebetriebene Geräte, die zwischen zwei RJ45-Buchsen in eine CAT7-Leitung eingeschleift werden und die Leitung auf einen LoRaWAN-Befehl mit bistabilen Relais öffnen. Das Ergebnis ist ein Air-Gap – die Verbindung ist physisch unterbrochen, nicht nur per Software gesperrt.
+
+Die App spricht mit Ihrem eigenen cybersnip-Server. Sie zeigt die Gruppen eines Standorts als gesicherte Schalter und sendet die Befehle zum Trennen und Wiederverbinden.
+
+<b>Funktionen</b>
+
+• Drei Ebenen mit je acht Gruppen, zum Beispiel ein Hotel mit Empfang, Büros, Servern und Gäste-WLAN
+• Ein Hauptschalter je Ebene für alle Gruppen
+• Gesicherte Schalter: Deckel eine Sekunde anheben, dann den Knopf drei Sekunden halten – nichts schaltet versehentlich
+• Geräteliste je Gruppe mit DevEUI, Batteriespannung, Firmware-Version und letztem Kontakt
+• Einzelne Geräte schalten
+• Firmware-Updates über LoRaWAN starten, wenn eine neuere Version bereitsteht
+• Protokoll der letzten Befehle mit Zeit und Zertifikatsname
+• Helle und dunkle Darstellung
+
+<b>Zugang</b>
+
+Es gibt keine Benutzernamen und keine Passwörter. Die App weist sich mit einem passwortgeschützten Client-Zertifikat aus, das der Betreiber des Servers ausstellt. Die Zertifikatsdatei wird einmal importiert; sie nennt auch den Server. Ohne Zertifikat zeigt die App nichts an.
+
+<b>Voraussetzungen</b>
+
+Ein cybersnip-Server und cybersnip-Geräte in Reichweite eines LoRaWAN-Gateways. Alles ist quelloffen: Firmware, Server und Apps unter MIT-Lizenz, Hardware unter CERN-OHL-P-2.0. Das Projekt ist ein Entwurf; die Geräte sind noch nicht gefertigt.
+
+LoRaWAN® ist eine Marke, die unter Lizenz der LoRa Alliance® verwendet wird.

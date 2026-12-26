@@ -68,9 +68,9 @@ All files, comments and schematic labels are in English.
 ## License
 
 - Firmware ([firmware](firmware)): [MIT License](firmware/LICENSE)
+- Server ([server](server)): [MIT License](server/LICENSE)
+- Apps ([app](app)): [MIT License](app/LICENSE)
 - Hardware ([hardware](hardware), [enclosure](enclosure)): [CERN Open Hardware Licence Version 2 – Permissive](hardware/LICENSE) (CERN-OHL-P-2.0)
-
-- Server ([server](server)) and apps ([app](app)): no license has been chosen yet
 
 Copyright © 2026 CQ-DJ0SH. The cybersnip name and logo are not covered by these licenses.
 
