@@ -23,6 +23,7 @@ log = logging.getLogger("cybersnip")
 HOLD_SECONDS = 3
 PENDING_TIMEOUT_S = 6 * 3600      # a command not confirmed after this time is no longer shown as pending
 LOG_PAGE = 200                    # entries of the log per request; older ones are fetched with ?before=
+LOG_KEEP_DAYS = 90                # log entries older than this are deleted
 OFFLINE_AFTER_S = 3 * 5 * 60      # no contact for three heartbeat intervals: shown as offline
 DEMO_VERSION = 4                  # firmware version a demo device reports until it is "updated"
 DEMO_UPDATE_S = 30                # a simulated update takes this long
@@ -60,6 +61,23 @@ def admin(c: Client = Depends(client)) -> Client:
 def note(c: Client, action: str, detail: str) -> None:
     db.run("insert into log (ts, tenant_id, who, action, detail) values (?,?,?,?,?)",
            int(time.time()), c.tenant_id, c.name, action, detail)
+
+
+def prune_log(now: int | None = None) -> int:
+    """Deletes the log entries past the retention period and returns how many went."""
+    limit = (now if now is not None else int(time.time())) - LOG_KEEP_DAYS * 86400
+    return db.run("delete from log where ts < ?", limit)
+
+
+def prune_loop() -> None:
+    while True:
+        try:
+            gone = prune_log()
+            if gone:
+                log.info("log: %d entries older than %d days deleted", gone, LOG_KEEP_DAYS)
+        except Exception:
+            log.exception("log: deleting old entries failed")
+        time.sleep(6 * 3600)
 
 
 # ---------------------------------------------------------------- demo devices
@@ -529,4 +547,5 @@ def static(name: str, c: Client = Depends(client)):
 def start():
     db.conn()
     threading.Thread(target=chirpstack.mqtt_loop, daemon=True).start()
+    threading.Thread(target=prune_loop, daemon=True).start()
     system.start()
