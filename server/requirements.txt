@@ -5,3 +5,4 @@ uvicorn[standard]>=0.29
 chirpstack-api>=4.9,<5
 grpcio>=1.60
 paho-mqtt>=2
+segno>=1.6

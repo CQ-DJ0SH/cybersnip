@@ -5,6 +5,7 @@
     cybersnipctl tenant list
     cybersnipctl import-tags <slug>            # place devices by their ChirpStack tags level/position/group
     cybersnipctl cert issue <slug> <name> [--role admin|operator] [--days 825]
+    cybersnipctl cert qr <file.p12> [<out.svg>]
     cybersnipctl cert list [<slug>]
     cybersnipctl cert revoke <serial>
     cybersnipctl cert delete <serial>
@@ -128,6 +129,20 @@ def cert_issue(a):
     print(f"  password: in {pwfile}")
 
 
+def cert_qr(a):
+    """Writes the QR code of a certificate file, for import by scanning in the apps."""
+    from . import certs
+    if not os.path.isabs(a.file) or not os.path.isfile(a.file):
+        sys.exit("give the certificate file with its full path, e.g. " + OUT_DIR + "/<name>.p12")
+    out = a.out or os.path.splitext(a.file)[0] + ".svg"
+    old = os.umask(0o077)
+    try:
+        open(out, "w").write(certs.qr_svg(open(a.file, "rb").read()))
+    finally:
+        os.umask(old)
+    print(f"QR code of {a.file}: {out}")
+
+
 def cert_list(a):
     rows = db.query("select c.*, t.slug from certs c join tenants t on t.id=c.tenant_id"
                     + (" where t.slug=?" if a.slug else "") + " order by c.created", *([a.slug] if a.slug else []))
@@ -187,6 +202,7 @@ def main():
     x = ce.add_parser("issue"); x.add_argument("slug"); x.add_argument("name")
     x.add_argument("--role", choices=["admin", "operator"], default="operator"); x.add_argument("--days", type=int, default=825)
     x.set_defaults(f=cert_issue)
+    x = ce.add_parser("qr"); x.add_argument("file"); x.add_argument("out", nargs="?"); x.set_defaults(f=cert_qr)
     x = ce.add_parser("list"); x.add_argument("slug", nargs="?"); x.set_defaults(f=cert_list)
     x = ce.add_parser("revoke"); x.add_argument("serial"); x.set_defaults(f=cert_revoke)
     x = ce.add_parser("delete"); x.add_argument("serial"); x.set_defaults(f=cert_delete)

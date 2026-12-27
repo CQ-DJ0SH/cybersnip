@@ -223,6 +223,8 @@ table.facts a, dialog .hint a { color: var(--live); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 h4.sub { margin: 16px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
 .ok { color: var(--live); font-size: 13px; min-height: 1.3em; margin-top: 8px; }
+.qr { margin-top: 14px; }
+.qr img { display: block; width: min(100%, 520px); height: auto; background: #fff; border-radius: 6px; image-rendering: pixelated; }
 #fail { color: var(--cut); text-align: center; padding: 8px; display: none; }
 </style>
 </head>
@@ -646,6 +648,7 @@ async function firmwareTab(body) {
 
 async function certsTab(body) {
   const msg = h("div", { class: "err" }), done = h("div", { class: "ok" }), list = h("div", { class: "list" }, "Loading\u2026");
+  const code = h("div", { class: "qr" });
   const load = async () => {
     const items = await api("GET", "/certs");
     list.replaceChildren(...items.map(c => h("div", { class: "item" + (c.revoked ? " off" : "") },
@@ -663,7 +666,7 @@ async function certsTab(body) {
   const pw = h("input", { type: "password", autocomplete: "new-password", minlength: 8, placeholder: "at least 8 characters" });
   const pw2 = h("input", { type: "password", autocomplete: "new-password", placeholder: "repeat" });
   const issue = h("button", { class: "btn primary", type: "button", onclick: async () => {
-    msg.textContent = ""; done.textContent = "";
+    msg.textContent = ""; done.textContent = ""; code.replaceChildren();
     try {
       if (pw.value !== pw2.value) throw new Error("The two passwords differ.");
       const c = await api("POST", "/certs", { name: name.value, role: role.value, password: pw.value });
@@ -672,6 +675,10 @@ async function certsTab(body) {
       const a = h("a", { href: url, download: c.filename }); document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       done.textContent = `${c.filename} downloaded. The server keeps no copy: to replace a lost file, issue a new certificate.`;
+      if (c.qr) code.replaceChildren(
+        h("img", { alt: "QR code of the certificate file", src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(c.qr) }),
+        h("p", { class: "hint" }, "Or scan this code in the app: Settings, \u201cScan certificate\u2026\u201d. It carries the same file and asks for the same password. The code is shown only now."),
+        h("button", { class: "btn", type: "button", onclick: () => code.replaceChildren() }, "Hide the code"));
       name.value = pw.value = pw2.value = ""; await load();
     } catch (x) { msg.textContent = x.message; }
   } }, "Issue and download");
@@ -681,7 +688,7 @@ async function certsTab(body) {
     h("div", { class: "two" },
       h("div", {}, h("label", {}, "Name (person or device)"), name), h("div", {}, h("label", {}, "Role"), role),
       h("div", {}, h("label", {}, "Password of the file"), pw), h("div", {}, h("label", {}, "Repeat the password"), pw2)),
-    msg, done, h("div", { class: "actions" }, issue));
+    msg, done, h("div", { class: "actions" }, issue), code);
   await load();
 }
 

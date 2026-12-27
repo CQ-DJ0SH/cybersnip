@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var fleet: Fleet
     @State private var picking = false
+    @State private var scanning = false
+    @State private var scanned: Data?   // certificate file read from a QR code, until the scanner has closed
     @State private var file: Data?
     @State private var fileName = ""
     @State private var password = ""
@@ -36,6 +38,17 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .fileImporter(isPresented: $picking, allowedContentTypes: [.pkcs12, .data]) { result in
                 picked(result)
+            }
+            .sheet(isPresented: $scanning, onDismiss: {
+                // the password prompt can only appear once the sheet is gone
+                guard let scanned else { return }
+                self.scanned = nil
+                file = scanned
+                fileName = "the scanned certificate"
+                password = ""
+                askPassword = true
+            }) {
+                CertificateScanner { scanned = $0 }
             }
             .alert("Password of \(fileName)", isPresented: $askPassword) {
                 SecureField("Password", text: $password)
@@ -84,12 +97,18 @@ struct SettingsView: View {
                     Label(working ? "Importing…" : "Import certificate…", systemImage: "square.and.arrow.down")
                 }
                 .disabled(working)
+                Button {
+                    scanning = true
+                } label: {
+                    Label("Scan certificate…", systemImage: "qrcode.viewfinder")
+                }
+                .disabled(working)
             }
         } header: {
             Text("Certificate")
         } footer: {
             Text(fleet.credential == nil
-                 ? "Choose the .p12 file you were given and enter its password. The certificate names the server and identifies this phone; there is no user name and no password for the server."
+                 ? "Choose the .p12 file you were given, or scan the code the dashboard shows when it issues a certificate, and enter the password. The certificate names the server and identifies this phone; there is no user name and no password for the server."
                  : "The certificate is kept in the keychain of this phone.")
         }
         .listRowBackground(Theme.deck)

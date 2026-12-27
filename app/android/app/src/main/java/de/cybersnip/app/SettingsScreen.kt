@@ -56,6 +56,7 @@ fun SettingsScreen(fleet: Fleet) {
     var failure by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -81,7 +82,7 @@ fun SettingsScreen(fleet: Fleet) {
         Section(
             "Certificate",
             footer = if (credential == null)
-                "Choose the .p12 file you were given and enter its password. The certificate names the server and identifies this phone; there is no user name and no password for the server."
+                "Choose the .p12 file you were given, or scan the code the dashboard shows when it issues a certificate, and enter the password. The certificate names the server and identifies this phone; there is no user name and no password for the server."
             else "The certificate is kept in the private storage of this phone.",
         ) {
             if (credential != null) {
@@ -102,6 +103,7 @@ fun SettingsScreen(fleet: Fleet) {
                 Entry(onClick = { if (!working) picker.launch(arrayOf("application/x-pkcs12", "application/octet-stream", "*/*")) }) {
                     Text(if (working) "Importing…" else "Import certificate…", color = Style.Live)
                 }
+                Entry(onClick = { if (!working) scanning = true }) { Text("Scan certificate…", color = Style.Live) }
             }
         }
 
@@ -151,6 +153,13 @@ fun SettingsScreen(fleet: Fleet) {
                 Switch(checked = fleet.haptics, onCheckedChange = { fleet.changeHaptics(it) })
             }
         }
+    }
+
+    if (scanning) {
+        CertificateScanner(
+            found = { file = it; fileName = "the scanned certificate"; password = ""; scanning = false },
+            close = { scanning = false },
+        )
     }
 
     val picked = file

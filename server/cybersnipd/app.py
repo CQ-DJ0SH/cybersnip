@@ -452,7 +452,8 @@ def cert_list(c: Client = Depends(admin)):
 
 @app.post("/api/v1/certs")
 def cert_issue(body: NewCert, c: Client = Depends(admin)):
-    """Issues a client certificate for this tenant. The PKCS#12 file is returned once and not kept on the server."""
+    """Issues a client certificate for this tenant. The PKCS#12 file is returned once, as a file and as a
+    QR code of the same file, and not kept on the server."""
     import base64
     tenant = db.one("select * from tenants where id=?", c.tenant_id)
     try:
@@ -464,7 +465,12 @@ def cert_issue(body: NewCert, c: Client = Depends(admin)):
         raise HTTPException(500, "the certificate could not be issued")
     note(c, "certificate", f"{body.name} ({body.role}) issued, serial {serial[:8]}")
     stem = "".join(ch if ch.isalnum() else "-" for ch in f"cybersnip-{tenant['slug']}-{body.name}").lower()
-    return {"serial": serial, "filename": stem + ".p12", "p12": base64.b64encode(data).decode()}
+    try:
+        qr = cert_store.qr_svg(data)
+    except Exception as e:                      # the file is what counts; the code is a convenience
+        log.warning("no QR code for the certificate: %s", e)
+        qr = None
+    return {"serial": serial, "filename": stem + ".p12", "p12": base64.b64encode(data).decode(), "qr": qr}
 
 
 @app.delete("/api/v1/certs/{serial}")

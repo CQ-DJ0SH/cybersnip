@@ -59,3 +59,31 @@ def issue(tenant, name: str, role: str, password: str, days: int = 825):
     db.run("insert into certs (serial, tenant_id, name, role, created) values (?,?,?,?,?)",
            serial, tenant["id"], name, role, int(time.time()))
     return serial, data
+
+
+# ---- the certificate file as a QR code, for phones that scan it instead of receiving a file
+
+QR_PREFIX = "CYBERSNIP-P12:"
+_B45 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+
+
+def qr_payload(p12: bytes) -> str:
+    """The PKCS#12 file as text of the alphanumeric QR character set: a fixed prefix, then Base45 (RFC 9285).
+    The file stays protected by its password; the code carries nothing else."""
+    out = []
+    for i in range(0, len(p12) - 1, 2):
+        n = p12[i] * 256 + p12[i + 1]
+        out += [_B45[n % 45], _B45[n // 45 % 45], _B45[n // 2025]]
+    if len(p12) % 2:
+        out += [_B45[p12[-1] % 45], _B45[p12[-1] // 45]]
+    return QR_PREFIX + "".join(out)
+
+
+def qr_svg(p12: bytes) -> str:
+    """QR code of the certificate file as an SVG picture, black on white with the quiet zone."""
+    import io
+    import segno
+    out = io.BytesIO()
+    segno.make(qr_payload(p12), error="l", micro=False, boost_error=False).save(
+        out, kind="svg", scale=4, border=4, dark="#000", light="#fff", xmldecl=False, svgns=True, nl=False)
+    return out.getvalue().decode()
