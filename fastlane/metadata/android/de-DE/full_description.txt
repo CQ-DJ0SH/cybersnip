@@ -11,7 +11,6 @@ Die App spricht mit Ihrem eigenen cybersnip-Server. Sie zeigt die Gruppen eines 
 • Einzelne Geräte schalten
 • Firmware-Updates über LoRaWAN starten, wenn eine neuere Version bereitsteht
 • Protokoll der letzten Befehle mit Zeit und Zertifikatsname
-• Helle und dunkle Darstellung
 
 <b>Zugang</b>
 

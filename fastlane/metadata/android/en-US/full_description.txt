@@ -11,7 +11,6 @@ The app talks to your own cybersnip server. It shows the groups of a site as gua
 • Switch single devices
 • Start firmware updates over LoRaWAN when a newer version is on offer
 • Log of the recent commands with time and certificate name
-• Light and dark appearance
 
 <b>Access</b>
 
