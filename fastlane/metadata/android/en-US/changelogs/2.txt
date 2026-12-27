@@ -1,0 +1,1 @@
+Certificates can be imported by scanning the QR code that the dashboard shows when it issues one.

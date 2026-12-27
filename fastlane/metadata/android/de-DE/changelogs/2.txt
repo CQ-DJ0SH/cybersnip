@@ -1,0 +1,1 @@
+Zertifikate lassen sich durch Scannen des QR-Codes einlesen, den das Dashboard beim Ausstellen zeigt.
