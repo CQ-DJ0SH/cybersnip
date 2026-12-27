@@ -2,9 +2,12 @@ package de.cybersnip.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -34,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +46,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -98,6 +105,11 @@ fun CertificateScanner(found: (ByteArray) -> Unit, close: () -> Unit) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; asked = true }
     LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
 
+    // The dialog window starts below the status bar and reaches under the navigation bar:
+    // keep the buttons above both, or they lie outside the visible screen.
+    val bars = ViewCompat.getRootWindowInsets(LocalView.current)?.getInsets(WindowInsetsCompat.Type.systemBars())
+    val clear = with(LocalDensity.current) { ((bars?.top ?: 0) + (bars?.bottom ?: 0)).toDp() } + 24.dp
+
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Style.Ink)) {
             if (allowed) {
@@ -107,7 +119,7 @@ fun CertificateScanner(found: (ByteArray) -> Unit, close: () -> Unit) {
                 }
             }
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = clear),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -121,7 +133,10 @@ fun CertificateScanner(found: (ByteArray) -> Unit, close: () -> Unit) {
                 )
                 // phones differ in which lens gets a dense code sharp: the main one from a distance,
                 // or a wide or macro one close up
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.background(Style.Ink.copy(alpha = 0.8f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (allowed && lenses > 1) {
                         TextButton(onClick = { lens = (lens + 1) % lenses; zoomStep = 0 }) {
                             Text("Camera ${lens + 1}/$lenses", color = Style.Live)
@@ -158,9 +173,9 @@ private fun Camera(lens: Int, zoomStep: Int, report: (Int, String) -> Unit, read
         val main = ContextCompat.getMainExecutor(context)
         providers.addListener({
             val provider = providers.get()
-            val back = provider.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
-            count = maxOf(1, back.size)
-            val selector = back.getOrNull(lens % count)?.cameraSelector ?: CameraSelector.DEFAULT_BACK_CAMERA
+            val options = backCameras(provider)
+            count = maxOf(1, options.size)
+            val selector = options.getOrNull(lens % count) ?: CameraSelector.DEFAULT_BACK_CAMERA
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
             // the code holds a whole file and is dense: analyse a large picture, larger than the default
             val analysis = ImageAnalysis.Builder()
@@ -196,23 +211,54 @@ private fun Camera(lens: Int, zoomStep: Int, report: (Int, String) -> Unit, read
         }
     }
 
-    // Zoom steps of the bound camera: 2x first (sharp from a distance with the main lens), then the widest
-    // setting, which on phones with several lenses behind one camera is the wide or macro lens, then 1x.
+    // Zoom steps of the bound camera: 1x first, then the widest setting, which on phones with several
+    // lenses behind one camera is the wide or macro lens, then 2x (sharp from a distance with the main lens).
     LaunchedEffect(camera, zoomStep) {
         val bound = camera ?: return@LaunchedEffect
         val state = bound.cameraInfo.zoomState.value
         val least = state?.minZoomRatio ?: 1f
         val most = state?.maxZoomRatio ?: 1f
         val steps = buildList {
-            if (most >= 2f) add(2f)
-            if (least < 0.95f) add(least)
             add(1f)
+            if (least < 0.95f) add(least)
+            if (most >= 2f) add(2f)
         }
         val ratio = steps[zoomStep % steps.size]
         bound.cameraControl.setZoomRatio(ratio)
         report(count, if (steps.size > 1) String.format(java.util.Locale.US, "%.1f×", ratio) else "")
     }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+}
+
+/**
+ * The back cameras a code can be read with: each camera the system lists, and behind a camera that
+ * combines several lenses each single lens too (wide, macro, tele). Phones differ in which of them
+ * gets a dense code sharp, so the scan screen lets the user step through them.
+ */
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+private fun backCameras(provider: ProcessCameraProvider): List<CameraSelector> {
+    val result = ArrayList<CameraSelector>()
+    val seen = HashSet<String>()   // one entry per lens: phones list the same lens under several cameras
+    fun lensOf(info: androidx.camera.core.CameraInfo): String = try {
+        val c = Camera2CameraInfo.from(info)
+        val focal = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val near = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)
+        "$focal/$near"
+    } catch (_: Exception) { "?" + result.size }
+    for (info in provider.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }) {
+        if (seen.add(lensOf(info))) result.add(info.cameraSelector)
+        val lenses = try { info.physicalCameraInfos } catch (_: Exception) { emptySet() }
+        for (lens in lenses) {
+            try {
+                if (!seen.add(lensOf(lens))) continue
+                val id = Camera2CameraInfo.from(lens).cameraId
+                result.add(CameraSelector.Builder().requireLensFacing(CameraSelector.LENS_FACING_BACK).setPhysicalCameraId(id).build())
+            } catch (_: Exception) {
+                // a lens that cannot be addressed on its own is reached through its camera's zoom
+            }
+        }
+    }
+    return result
 }
 
 private val hints = mapOf(

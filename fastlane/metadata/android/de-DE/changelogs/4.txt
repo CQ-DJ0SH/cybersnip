@@ -1,0 +1,1 @@
+Die Knöpfe des Zertifikats-Scanners (Kamera, Zoom) liegen nicht mehr hinter der Navigationsleiste, und jede Linse erscheint nur einmal. Die Update-Karte steht unter den Projekt-Links.

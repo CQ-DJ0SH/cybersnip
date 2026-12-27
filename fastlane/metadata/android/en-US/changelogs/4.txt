@@ -1,0 +1,1 @@
+The buttons of the certificate scanner (camera, zoom) are no longer hidden behind the navigation bar, and each lens is listed once. The update card stands below the project links.

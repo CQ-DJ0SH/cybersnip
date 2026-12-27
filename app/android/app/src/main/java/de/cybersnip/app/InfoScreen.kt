@@ -37,9 +37,6 @@ fun InfoScreen() {
         Text("Air gap during a cyber attack, via LoRaWAN®.", color = Style.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Text("Version ${BuildConfig.VERSION_NAME}", color = Style.Mute, fontSize = 13.sp)
 
-        // only in builds that update themselves; a store build shows nothing here
-        UpdateCard()
-
         Card("How it works") {
             Point("Hold the lip on the lower edge of a protective cover for 1 second to lift it.")
             Point("Hold the button for ${Fleet.HOLD_SECONDS} seconds. Letting go earlier cancels.")
@@ -53,6 +50,9 @@ fun InfoScreen() {
             Link("Source files on GitHub", "https://github.com/CQ-DJ0SH/cybersnip")
             Text("Firmware: MIT License. Hardware: CERN-OHL-P-2.0.", color = Style.Mute, fontSize = 13.sp)
         }
+
+        // only in builds that update themselves; a store build shows nothing here
+        UpdateCard()
 
         Text(
             "LoRaWAN® is a mark used under license from the LoRa Alliance®.",
