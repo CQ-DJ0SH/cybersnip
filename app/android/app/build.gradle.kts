@@ -12,8 +12,14 @@ android {
         applicationId = "de.cybersnip.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
+    }
+    // "github" can update itself from the releases of the project; "fdroid" leaves that to the store
+    flavorDimensions += "channel"
+    productFlavors {
+        create("github") { dimension = "channel" }
+        create("fdroid") { dimension = "channel" }
     }
     buildTypes {
         release {
@@ -47,4 +53,6 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("com.google.zxing:core:3.5.3")
+    // hands the downloaded package to the system installer
+    "githubImplementation"("androidx.core:core:1.15.0")
 }

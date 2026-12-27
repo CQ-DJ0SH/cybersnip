@@ -41,3 +41,9 @@ neuropol.otf
 
 # Local tool settings
 /.claude/
+
+# Key and certificate files never belong in the repository
+*.p12
+*.jks
+*.keystore
+*.password

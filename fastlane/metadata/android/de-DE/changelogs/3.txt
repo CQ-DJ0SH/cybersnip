@@ -1,0 +1,1 @@
+Update aus den GitHub-Releases auf der Info-Seite (Abfrage nur auf Tipp). Der Zertifikats-Scanner kann Kamera und Zoom umschalten; der QR-Code neuer Zertifikate ist kleiner.

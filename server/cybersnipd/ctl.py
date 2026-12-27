@@ -117,7 +117,7 @@ def cert_issue(a):
         sys.exit(f"{p12} exists already; choose another name or revoke and delete the old one")
     password = secrets.token_urlsafe(18)
     try:
-        serial, data = certs.issue(t, a.name, a.role, password, a.days)
+        serial, data, _ = certs.issue(t, a.name, a.role, password, a.days)
     except (ValueError, RuntimeError) as e:
         sys.exit(str(e))
     old = os.umask(0o077)
@@ -135,9 +135,17 @@ def cert_qr(a):
     if not os.path.isabs(a.file) or not os.path.isfile(a.file):
         sys.exit("give the certificate file with its full path, e.g. " + OUT_DIR + "/<name>.p12")
     out = a.out or os.path.splitext(a.file)[0] + ".svg"
+    data = open(a.file, "rb").read()
+    # with the password file of `cert issue` next to it, the CA certificate is left out: a less dense code
+    pwfile = os.path.splitext(a.file)[0] + ".password"
+    if os.path.isfile(pwfile):
+        try:
+            data = certs.compact(data, open(pwfile).read().strip())
+        except Exception:
+            print("the file could not be repacked; the code holds it as it is")
     old = os.umask(0o077)
     try:
-        open(out, "w").write(certs.qr_svg(open(a.file, "rb").read()))
+        open(out, "w").write(certs.qr_svg(data))
     finally:
         os.umask(old)
     print(f"QR code of {a.file}: {out}")

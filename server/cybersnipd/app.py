@@ -457,7 +457,7 @@ def cert_issue(body: NewCert, c: Client = Depends(admin)):
     import base64
     tenant = db.one("select * from tenants where id=?", c.tenant_id)
     try:
-        serial, data = cert_store.issue(tenant, body.name, body.role, body.password)
+        serial, data, compact = cert_store.issue(tenant, body.name, body.role, body.password)
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception as e:
@@ -466,7 +466,7 @@ def cert_issue(body: NewCert, c: Client = Depends(admin)):
     note(c, "certificate", f"{body.name} ({body.role}) issued, serial {serial[:8]}")
     stem = "".join(ch if ch.isalnum() else "-" for ch in f"cybersnip-{tenant['slug']}-{body.name}").lower()
     try:
-        qr = cert_store.qr_svg(data)
+        qr = cert_store.qr_svg(compact)
     except Exception as e:                      # the file is what counts; the code is a convenience
         log.warning("no QR code for the certificate: %s", e)
         qr = None

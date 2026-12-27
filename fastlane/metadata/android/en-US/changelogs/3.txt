@@ -1,0 +1,1 @@
+Update from the GitHub releases on the info page (asked only on a tap). The certificate scanner can switch camera and zoom; the QR code of new certificates is smaller.

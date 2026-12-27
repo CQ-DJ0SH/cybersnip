@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,9 +45,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
-import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
@@ -90,13 +91,17 @@ fun CertificateScanner(found: (ByteArray) -> Unit, close: () -> Unit) {
     }
     var asked by remember { mutableStateOf(false) }
     var foreign by remember { mutableStateOf(false) }   // a QR code was read, but it is not a certificate code
+    var lens by remember { mutableStateOf(0) }           // which of the back cameras
+    var lenses by remember { mutableStateOf(1) }
+    var zoomStep by remember { mutableStateOf(0) }       // position in the zoom steps of that camera
+    var zoomLabel by remember { mutableStateOf("") }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; asked = true }
     LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Style.Ink)) {
             if (allowed) {
-                Camera { text ->
+                Camera(lens, zoomStep, report = { count, label -> lenses = count; zoomLabel = label }) { text ->
                     val file = CertificateCode.file(text)
                     if (file != null) found(file) else foreign = true
                 }
@@ -109,37 +114,62 @@ fun CertificateScanner(found: (ByteArray) -> Unit, close: () -> Unit) {
                     when {
                         !allowed && asked -> "The camera is not allowed for cybersnip. Allow it in the system settings, or import the certificate as a file."
                         foreign -> "This is not a cybersnip certificate code."
-                        else -> "Point the camera at the code the dashboard shows after issuing a certificate."
+                        else -> "Point the camera at the code the dashboard shows after issuing a certificate. If it is not read, try another zoom step or camera."
                     },
                     color = if (foreign || (!allowed && asked)) Style.Cut else Style.Text, fontSize = 14.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.background(Style.Ink.copy(alpha = 0.8f), RoundedCornerShape(10.dp)).padding(12.dp),
                 )
-                TextButton(onClick = close) { Text("Cancel", color = Style.Live) }
+                // phones differ in which lens gets a dense code sharp: the main one from a distance,
+                // or a wide or macro one close up
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (allowed && lenses > 1) {
+                        TextButton(onClick = { lens = (lens + 1) % lenses; zoomStep = 0 }) {
+                            Text("Camera ${lens + 1}/$lenses", color = Style.Live)
+                        }
+                    }
+                    if (allowed && zoomLabel.isNotEmpty()) {
+                        TextButton(onClick = { zoomStep += 1 }) { Text("Zoom $zoomLabel", color = Style.Live) }
+                    }
+                    TextButton(onClick = close) { Text("Cancel", color = Style.Live) }
+                }
             }
         }
     }
 }
 
-/** Live camera picture that reports the text of every QR code it reads, on the main thread. */
+/**
+ * Live camera picture that reports the text of every QR code it reads, on the main thread.
+ * [lens] chooses among the back cameras, [zoomStep] among the zoom steps of the chosen one;
+ * [report] tells how many back cameras there are and which zoom step is set.
+ */
 @Composable
-private fun Camera(read: (String) -> Unit) {
+private fun Camera(lens: Int, zoomStep: Int, report: (Int, String) -> Unit, read: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val worker = remember { Executors.newSingleThreadExecutor() }
     val view = remember { PreviewView(context) }
+    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    var count by remember { mutableStateOf(1) }
 
-    DisposableEffect(owner) {
+    DisposableEffect(Unit) { onDispose { worker.shutdown() } }
+
+    DisposableEffect(owner, lens) {
         val providers = ProcessCameraProvider.getInstance(context)
         val main = ContextCompat.getMainExecutor(context)
         providers.addListener({
             val provider = providers.get()
+            val back = provider.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
+            count = maxOf(1, back.size)
+            val selector = back.getOrNull(lens % count)?.cameraSelector ?: CameraSelector.DEFAULT_BACK_CAMERA
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(view.surfaceProvider) }
-            // the code holds a whole file and is dense: analyse a large picture
+            // the code holds a whole file and is dense: analyse a large picture, larger than the default
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
-                    ResolutionSelector.Builder().setResolutionStrategy(
-                        ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
-                    ).build()
+                    ResolutionSelector.Builder()
+                        .setAllowedResolutionMode(ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE)
+                        .setResolutionStrategy(
+                            ResolutionStrategy(Size(3264, 2448), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                        ).build()
                 )
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
@@ -154,15 +184,33 @@ private fun Camera(read: (String) -> Unit) {
             }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                camera = provider.bindToLifecycle(owner, selector, preview, analysis)
             } catch (_: Exception) {
                 // no usable camera: the picture stays dark and the file import remains
+                camera = null
             }
         }, main)
         onDispose {
+            camera = null
             if (providers.isDone) providers.get().unbindAll()
-            worker.shutdown()
         }
+    }
+
+    // Zoom steps of the bound camera: 2x first (sharp from a distance with the main lens), then the widest
+    // setting, which on phones with several lenses behind one camera is the wide or macro lens, then 1x.
+    LaunchedEffect(camera, zoomStep) {
+        val bound = camera ?: return@LaunchedEffect
+        val state = bound.cameraInfo.zoomState.value
+        val least = state?.minZoomRatio ?: 1f
+        val most = state?.maxZoomRatio ?: 1f
+        val steps = buildList {
+            if (most >= 2f) add(2f)
+            if (least < 0.95f) add(least)
+            add(1f)
+        }
+        val ratio = steps[zoomStep % steps.size]
+        bound.cameraControl.setZoomRatio(ratio)
+        report(count, if (steps.size > 1) String.format(java.util.Locale.US, "%.1f×", ratio) else "")
     }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
 }
@@ -185,13 +233,17 @@ private fun decode(image: ImageProxy): String? {
         buffer.position(row * stride)
         buffer.get(luminance, row * width, minOf(width, buffer.remaining()))
     }
-    val source = PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)
+    // the code is held in the middle: the centre square is enough and quicker to search
+    val side = minOf(width, height)
+    val source = PlanarYUVLuminanceSource(luminance, width, height, (width - side) / 2, (height - side) / 2, side, side, false)
     val reader = QRCodeReader()
-    return try {
-        reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text
-    } catch (_: NotFoundException) {
-        null
-    } catch (_: ReaderException) {
-        null
+    // two ways of telling dark from light; a screen with glare often suits only one of them
+    for (bitmap in listOf(BinaryBitmap(HybridBinarizer(source)), BinaryBitmap(GlobalHistogramBinarizer(source)))) {
+        try {
+            return reader.decode(bitmap, hints).text
+        } catch (_: ReaderException) {
+            reader.reset()
+        }
     }
+    return null
 }

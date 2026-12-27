@@ -25,8 +25,10 @@ def _sh(*args):
 
 
 def issue(tenant, name: str, role: str, password: str, days: int = 825):
-    """Creates key and certificate, registers the serial number and returns (serial, PKCS#12 bytes).
-    The private key exists only inside the returned file, protected by the password."""
+    """Creates key and certificate, registers the serial number and returns (serial, PKCS#12 bytes,
+    compact PKCS#12 bytes). The private key exists only inside the returned files, protected by the
+    password. The compact file leaves out the CA certificate, which no app needs: it makes the QR code
+    of the certificate much less dense."""
     if role not in ("admin", "operator"):
         raise ValueError("role must be admin or operator")
     name = " ".join(name.split())
@@ -54,11 +56,36 @@ def issue(tenant, name: str, role: str, password: str, days: int = 825):
                 "-name", f"cybersnip {tenant['slug']} {name}", "-out", p12, "-passout", f"file:{pw}",
                 "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1")
             data = open(p12, "rb").read()
+            _sh("openssl", "pkcs12", "-export", "-inkey", key, "-in", crt, "-out", p12, "-passout", f"file:{pw}",
+                "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1")
+            compact = open(p12, "rb").read()
     finally:
         os.umask(old)
     db.run("insert into certs (serial, tenant_id, name, role, created) values (?,?,?,?,?)",
            serial, tenant["id"], name, role, int(time.time()))
-    return serial, data
+    return serial, data, compact
+
+
+def compact(p12: bytes, password: str) -> bytes:
+    """The same key and certificate as in a PKCS#12 file, repacked without the CA certificate."""
+    old = os.umask(0o077)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            src, pw, key, crt, out = (f"{tmp}/{n}" for n in ("in.p12", "pw", "key.pem", "cert.pem", "out.p12"))
+            open(src, "wb").write(p12)
+            open(pw, "w").write(password + "\n")
+            def read(*what):
+                try:        # OpenSSL 3 reads the 3DES variant only with its legacy provider
+                    _sh("openssl", "pkcs12", "-legacy", "-in", src, "-passin", f"file:{pw}", *what)
+                except subprocess.CalledProcessError:
+                    _sh("openssl", "pkcs12", "-in", src, "-passin", f"file:{pw}", *what)
+            read("-nodes", "-nocerts", "-out", key)
+            read("-nokeys", "-clcerts", "-out", crt)
+            _sh("openssl", "pkcs12", "-export", "-inkey", key, "-in", crt, "-out", out, "-passout", f"file:{pw}",
+                "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1")
+            return open(out, "rb").read()
+    finally:
+        os.umask(old)
 
 
 # ---- the certificate file as a QR code, for phones that scan it instead of receiving a file

@@ -38,7 +38,11 @@ For a device, add `DEVELOPMENT_TEAM=<your team id> -allowProvisioningUpdates`.
 **Android** (JDK 17, Android SDK 35):
 
     cd android
-    ./gradlew assembleDebug
+    ./gradlew assembleGithubDebug
+
+There are two variants: `github` updates itself from the releases of this project (card "Update" on the
+info page, asked only on a tap; Android accepts a release only if it is signed with the key of the installed app), `fdroid`
+holds no such code and is meant for stores (`./gradlew assembleFdroidRelease`).
 
 ## State
 

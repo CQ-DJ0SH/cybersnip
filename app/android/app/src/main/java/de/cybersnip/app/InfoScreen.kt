@@ -37,6 +37,9 @@ fun InfoScreen() {
         Text("Air gap during a cyber attack, via LoRaWAN®.", color = Style.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Text("Version ${BuildConfig.VERSION_NAME}", color = Style.Mute, fontSize = 13.sp)
 
+        // only in builds that update themselves; a store build shows nothing here
+        UpdateCard()
+
         Card("How it works") {
             Point("Hold the lip on the lower edge of a protective cover for 1 second to lift it.")
             Point("Hold the button for ${Fleet.HOLD_SECONDS} seconds. Letting go earlier cancels.")
@@ -59,7 +62,7 @@ fun InfoScreen() {
 }
 
 @Composable
-private fun Card(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(title: String, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
         Modifier.fillMaxWidth().background(Style.Deck, shape).border(1.dp, Style.Rule, shape).padding(16.dp),
