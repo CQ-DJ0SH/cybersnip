@@ -47,3 +47,6 @@ neuropol.otf
 *.jks
 *.keystore
 *.password
+
+# Release signing key of the Android app: local only
+/signing/
